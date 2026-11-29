@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0c0b0a">
+<meta name="description" content="Five games that mirror you.">
+<title>Five Games</title>
+<style>
+:root{
+  --bg:#0c0b0a; --bg2:#141210; --surface:#191714; --ink:#ece5d8; --soft:#9a9184; --faint:#5f584f;
+  --line:rgba(236,229,216,.12); --line2:rgba(236,229,216,.22);
+  --accent:#e0a35a; --blood:#a3283a; --ok:#9fc9a4;
+  --serif: ui-serif, "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --sans: ui-sans-serif, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Courier New", monospace;
+  --gut:max(18px, env(safe-area-inset-left));
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;height:100%;background:var(--bg);color:var(--ink)}
+body{min-height:100vh;min-height:100dvh;font-family:var(--serif);-webkit-font-smoothing:antialiased;
+  -webkit-tap-highlight-color:transparent;overflow-x:hidden}
+button,input{font:inherit;color:inherit}
+a{color:inherit}
+[hidden]{display:none!important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* grain + vignette */
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+  background:radial-gradient(ellipse at 50% 30%, rgba(224,163,90,.06), transparent 60%),
+             radial-gradient(ellipse at 50% 120%, rgba(0,0,0,.7), transparent 60%)}
+
+/* ---------- top bar ---------- */
+#bar{position:absolute;top:0;right:0;z-index:30;padding:calc(env(safe-area-inset-top) + 10px) max(12px, env(safe-area-inset-right)) 0 0;display:flex;gap:6px}
+.ibtn{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:rgba(12,11,10,.6);
+  display:grid;place-items:center;cursor:pointer;padding:0;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.ibtn svg{width:17px;height:17px;stroke:var(--soft);fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.ibtn:hover svg{stroke:var(--ink)}
+.ibtn:focus-visible,.btn:focus-visible,.card:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* ---------- screens ---------- */
+.screen{position:relative;z-index:1;min-height:100vh;min-height:100dvh;display:none}
+.screen.on{display:flex}
+
+/* opening */
+#open{flex-direction:column;align-items:center;justify-content:center;text-align:center;
+  padding:calc(env(safe-area-inset-top) + 60px) var(--gut) calc(env(safe-area-inset-bottom) + 40px)}
+#open .kick{font-family:var(--sans);font-size:11px;letter-spacing:.32em;text-transform:uppercase;color:var(--faint);margin-bottom:34px}
+#open .lines{max-width:520px}
+#open .l{display:block;opacity:0;transform:translateY(6px);animation:rise 1.4s ease forwards}
+#open .l1{font-size:clamp(30px,8.5vw,46px);letter-spacing:.01em;animation-delay:.3s}
+#open .l2{font-size:clamp(20px,5.6vw,28px);font-style:italic;color:var(--soft);margin-top:6px;animation-delay:1.5s}
+#open .l3{font-size:clamp(17px,4.6vw,21px);margin-top:34px;animation-delay:2.9s}
+#open .l4{font-size:clamp(17px,4.6vw,21px);margin-top:4px;animation-delay:3.9s}
+#open .l4 em{color:var(--accent);font-style:normal}
+#open .cta{margin-top:46px;opacity:0;animation:rise 1.2s ease forwards;animation-delay:5s}
+#open.fast .l,#open.fast .cta{animation-duration:.5s;animation-delay:0s!important}
+@keyframes rise{to{opacity:1;transform:none}}
+.mirrorline{width:1px;height:44px;margin:0 auto 30px;background:linear-gradient(var(--line2),transparent);opacity:0;animation:rise 2s ease forwards .1s}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:50px;padding:0 30px;border-radius:999px;
+  border:1px solid var(--line2);background:transparent;cursor:pointer;letter-spacing:.06em;text-decoration:none;
+  transition:background .25s,border-color .25s,color .25s,transform .1s}
+.btn:hover{background:rgba(236,229,216,.06);border-color:rgba(236,229,216,.4)}
+.btn:active{transform:scale(.98)}
+.btn.primary{background:var(--ink);color:var(--bg);border-color:var(--ink);font-family:var(--sans);font-weight:600;letter-spacing:.03em}
+.btn.primary:hover{background:#fff;border-color:#fff}
+.btn.big{font-size:17px;min-height:56px;width:100%}
+.btn .arr{transition:transform .25s}
+.btn:hover .arr{transform:translateX(3px)}
+
+/* hub */
+#hub{flex-direction:column;align-items:center;padding:calc(env(safe-area-inset-top) + 64px) var(--gut) calc(env(safe-area-inset-bottom) + 28px)}
+.col{width:100%;max-width:560px;flex:1 0 auto;display:flex;flex-direction:column}
+.hhead{margin-bottom:22px}
+.hhead .kick{font-family:var(--sans);font-size:11px;letter-spacing:.3em;text-transform:uppercase;color:var(--faint)}
+.hhead h1{font-weight:400;font-size:clamp(28px,7.5vw,38px);margin:10px 0 6px;line-height:1.15}
+.hhead p{margin:0;color:var(--soft);font-style:italic;font-size:16px}
+.prog{display:flex;gap:6px;margin-top:18px;align-items:center}
+.prog i{display:block;height:2px;flex:1;background:var(--line);border-radius:2px;transition:background .6s}
+.prog i.d{background:var(--accent)}
+.prog i.lk{background:transparent;border-top:1px dashed var(--line2);height:0}
+.prog span{font-family:var(--mono);font-size:11px;color:var(--faint);margin-left:8px;white-space:nowrap}
+
+.list{display:flex;flex-direction:column;gap:10px}
+.card{position:relative;display:grid;grid-template-columns:44px 1fr auto;align-items:center;gap:14px;padding:18px 16px 18px 14px;
+  border:1px solid var(--line);border-radius:14px;background:linear-gradient(180deg,rgba(255,255,255,.025),rgba(255,255,255,.01));
+  text-decoration:none;transition:border-color .3s,background .3s,transform .15s}
+a.card:hover{border-color:var(--line2);background:rgba(255,255,255,.04)}
+a.card:active{transform:scale(.99)}
+.card .num{font-size:22px;color:var(--soft);text-align:center;font-style:italic}
+.card .t{font-size:18px;line-height:1.25}
+.card .s{font-size:14px;color:var(--soft);margin-top:3px;font-style:italic;line-height:1.35}
+.card .st{font-family:var(--sans);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--faint);white-space:nowrap;text-align:right}
+.card.done .st{color:var(--ok)}
+.card.done .num{color:var(--ok)}
+.card.next{border-color:rgba(224,163,90,.45)}
+.card.next .st{color:var(--accent)}
+.card.next::after{content:"";position:absolute;left:-1px;top:16px;bottom:16px;width:2px;border-radius:2px;background:var(--accent)}
+.card.locked{border-style:dashed;background:transparent;cursor:pointer}
+.card.locked .t{color:var(--soft)}
+.card.locked .num{color:var(--faint)}
+.badge{display:inline-flex;align-items:center;gap:6px;font-family:var(--sans);font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--accent);border:1px solid rgba(224,163,90,.35);border-radius:999px;padding:5px 9px;white-space:nowrap}
+.badge svg{width:11px;height:11px;stroke:currentColor;fill:none;stroke-width:2}
+.card.vault{border-color:rgba(163,40,58,.55);background:linear-gradient(180deg,rgba(163,40,58,.08),transparent)}
+.card.vault .num{color:#d9707f}
+.card.vault .st{color:#d9707f}
+.redact{display:inline-block;background:var(--ink);opacity:.18;height:.9em;vertical-align:-1px;border-radius:2px}
+
+.card.locked{overflow:hidden}
+.wm{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;overflow:hidden}
+.wm span{font-family:var(--sans);font-weight:800;font-size:clamp(20px,6vw,30px);letter-spacing:.22em;text-transform:uppercase;white-space:nowrap;
+  color:transparent;-webkit-text-stroke:1px rgba(224,163,90,.32);transform:rotate(-5deg);user-select:none}
+.card.locked .t,.card.locked .s,.card.locked .num{opacity:.55}
+.notifyLink{display:block;margin:14px auto 0;background:none;border:0;color:var(--accent);font-style:italic;font-size:15px;cursor:pointer;text-decoration:underline;text-underline-offset:4px;text-decoration-color:rgba(224,163,90,.4)}
+#pop{position:fixed;inset:0;z-index:80;display:none;align-items:center;justify-content:center;padding:20px var(--gut);background:rgba(0,0,0,.66);
+  -webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+#pop.on{display:flex;animation:rise .5s ease both}
+#pop .box{position:relative;width:100%;max-width:420px;background:var(--surface);border:1px solid var(--line2);border-radius:20px;padding:28px 22px 22px;text-align:center;
+  box-shadow:0 30px 80px rgba(0,0,0,.6)}
+#pop .x{position:absolute;top:10px;right:10px;width:36px;height:36px;border-radius:50%;border:0;background:transparent;color:var(--soft);font-size:22px;cursor:pointer;line-height:1}
+#pop .x:hover{color:var(--ink)}
+#pop .k{font-family:var(--mono);font-size:11px;letter-spacing:.28em;text-transform:uppercase;color:var(--blood)}
+#pop h2{font-weight:400;font-size:clamp(22px,6vw,26px);margin:10px 0 8px;line-height:1.25}
+#pop p{margin:0 0 18px;color:var(--soft);font-size:15px;line-height:1.5}
+#pop form{display:flex;flex-direction:column;gap:10px}
+#pop input{height:52px;border-radius:12px;border:1px solid var(--line2);background:var(--bg);padding:0 14px;font-family:var(--sans);font-size:16px;text-align:center}
+#pop input::placeholder{color:var(--faint)}
+#pop .later{margin-top:6px;background:none;border:0;color:var(--faint);font-size:13px;cursor:pointer;font-style:italic}
+#pop .fine{margin-top:10px}
+
+
+/* cliffhanger */
+#cliff{display:none;margin-top:30px}
+#cliff.on{display:block}
+.rule{display:flex;align-items:center;gap:12px;margin:0 0 18px;color:var(--blood);font-family:var(--mono);font-size:11px;letter-spacing:.24em;text-transform:uppercase}
+.rule::before,.rule::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,transparent,rgba(163,40,58,.6),transparent)}
+.cliffline{font-size:clamp(19px,5.2vw,23px);line-height:1.4;margin:0 0 18px;text-align:center}
+.cliffline em{color:var(--soft)}
+.timer{margin:22px 0 4px;text-align:center}
+.timer .lab{font-family:var(--mono);font-size:11px;letter-spacing:.3em;color:var(--faint);text-transform:uppercase}
+.timer .v{font-family:var(--mono);font-size:clamp(40px,13vw,64px);letter-spacing:.04em;font-variant-numeric:tabular-nums;line-height:1.1;margin-top:6px;
+  color:var(--ink);text-shadow:0 0 24px rgba(163,40,58,.35)}
+.timer .v .c{opacity:.45;animation:blink 1s steps(2) infinite}
+.timer .sub{font-size:13px;color:var(--faint);font-style:italic;margin-top:4px}
+@keyframes blink{50%{opacity:.12}}
+
+.unlock{margin-top:22px;border:1px solid var(--line2);border-radius:18px;padding:22px 18px 18px;background:var(--surface)}
+.unlock h2{margin:0 0 4px;font-weight:400;font-size:20px}
+.unlock .p{margin:0 0 18px;color:var(--soft);font-size:15px;line-height:1.45}
+.price{font-family:var(--sans);font-weight:600}
+.or{display:flex;align-items:center;gap:10px;margin:18px 0 12px;color:var(--faint);font-family:var(--sans);font-size:11px;letter-spacing:.18em;text-transform:uppercase}
+.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
+.codeRow{display:flex;gap:8px}
+.codeRow input{flex:1;min-width:0;height:50px;border-radius:12px;border:1px solid var(--line2);background:var(--bg);padding:0 14px;
+  font-family:var(--mono);font-size:16px;letter-spacing:.08em;text-transform:uppercase}
+.codeRow input::placeholder{color:var(--faint);text-transform:none;letter-spacing:.02em;font-family:var(--sans);font-size:15px}
+.codeRow .btn{padding:0 18px;min-height:50px}
+.msg{min-height:20px;margin-top:10px;font-size:14px;font-style:italic;color:var(--soft)}
+.msg.bad{color:#d9707f}.msg.good{color:var(--ok)}
+.fine{margin-top:12px;font-size:12.5px;color:var(--faint);line-height:1.5}
+.opened{margin-top:22px;text-align:center;color:var(--ok);font-style:italic;font-size:15px}
+
+/* glitch on reveal */
+body.glitch .col{animation:jit .5s steps(6) 2}
+body.glitch::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:50;
+  background:repeating-linear-gradient(0deg,rgba(236,229,216,.07) 0 1px,transparent 1px 3px);mix-blend-mode:screen;animation:flick 1s steps(5) 1 forwards}
+@keyframes jit{0%{transform:none;filter:none}20%{transform:translate(-3px,1px);filter:hue-rotate(-20deg) saturate(1.6)}40%{transform:translate(4px,-1px)}
+  60%{transform:translate(-1px,2px);filter:contrast(1.5)}80%{transform:translate(2px,0)}100%{transform:none;filter:none}}
+@keyframes flick{0%{opacity:1}30%{opacity:.2}50%{opacity:.9}100%{opacity:0}}
+.reveal{animation:rise 1.2s ease both}
+
+/* colophon */
+.colo{margin-top:auto;padding-top:44px;display:flex;align-items:flex-end;justify-content:space-between;gap:14px;color:var(--faint);font-size:12px;line-height:1.5}
+.mark{display:flex;gap:10px;align-items:flex-start;max-width:420px}
+.mark svg{flex:0 0 22px;width:22px;height:22px;stroke:var(--faint);fill:none;stroke-width:1.2;margin-top:1px}
+.mark b{font-weight:400;color:var(--soft);letter-spacing:.04em}
+.gear{opacity:.35;width:34px;height:34px;flex:0 0 34px}
+.gear:hover{opacity:.9}
+#open .colo{position:absolute;left:var(--gut);right:var(--gut);bottom:calc(env(safe-area-inset-bottom) + 14px);padding:0;justify-content:center;text-align:left}
+
+/* drawer */
+#scrim{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.55);opacity:0;pointer-events:none;transition:opacity .3s}
+#scrim.on{opacity:1;pointer-events:auto}
+#drawer{position:fixed;left:0;right:0;bottom:0;z-index:61;margin:0 auto;max-width:560px;background:#171513;border:1px solid var(--line2);border-bottom:0;
+  border-radius:18px 18px 0 0;padding:18px var(--gut) calc(env(safe-area-inset-bottom) + 20px);transform:translateY(105%);visibility:hidden;transition:transform .35s cubic-bezier(.2,.8,.2,1),visibility 0s .35s;
+  font-family:var(--sans);font-size:14px;max-height:85dvh;overflow:auto}
+#drawer.on{transform:none;visibility:visible;transition:transform .35s cubic-bezier(.2,.8,.2,1)}
+#drawer h3{margin:0 0 2px;font-size:12px;letter-spacing:.24em;text-transform:uppercase;color:var(--soft);font-weight:600}
+#drawer .sub{color:var(--faint);font-size:12.5px;margin:0 0 14px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.row label{flex:1;cursor:pointer}
+.row small{display:block;color:var(--faint);font-size:12px;margin-top:2px}
+.sw{appearance:none;-webkit-appearance:none;width:44px;height:26px;border-radius:999px;background:#2a2622;border:1px solid var(--line2);position:relative;cursor:pointer;flex:0 0 44px;margin:0}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:var(--soft);transition:transform .2s,background .2s}
+.sw:checked{background:rgba(224,163,90,.3);border-color:rgba(224,163,90,.6)}
+.sw:checked::after{transform:translateX(18px);background:var(--accent)}
+.sbtn{border:1px solid var(--line2);background:transparent;border-radius:10px;padding:8px 12px;cursor:pointer;font-size:13px;white-space:nowrap}
+.sbtn:hover{background:rgba(255,255,255,.05)}
+.state{font-family:var(--mono);font-size:11.5px;color:var(--faint);margin-top:10px;white-space:pre-wrap;word-break:break-all}
+
+#toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 22px);transform:translate(-50%,20px);z-index:70;background:var(--ink);color:var(--bg);
+  font-family:var(--sans);font-size:14px;padding:10px 16px;border-radius:999px;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;max-width:calc(100% - 32px);text-align:center}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+
+@media (min-width:700px){
+  .card{padding:20px 20px 20px 16px}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:.01ms!important}
+}
+</style>
+</head>
+<body>
+
+<div id="bar">
+  <button class="ibtn" id="muteBtn" aria-label="Mute sound" aria-pressed="false" title="Sound">
+    <svg id="icoOn" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/><path d="M19 6a8.5 8.5 0 0 1 0 12"/></svg>
+    <svg id="icoOff" viewBox="0 0 24 24" style="display:none"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>
+  </button>
+</div>
+
+<!-- ============ OPENING ============ -->
+<section class="screen on" id="open" aria-label="Welcome">
+  <div class="mirrorline"></div>
+  <div class="kick">A suite in five parts</div>
+  <h1 class="lines" style="font-weight:400;margin:0">
+    <span class="l l1">Welcome.</span>
+    <span class="l l2">If you dare.</span>
+    <span class="l l3">There are five games.</span>
+    <span class="l l4">These five games will <em>mirror</em> you.</span>
+  </h1>
+  <div class="cta"><button class="btn primary" id="startBtn" style="min-width:180px">Start <span class="arr">→</span></button></div>
+  <div class="colo"><div class="mark" id="markOpen"></div></div>
+</section>
+
+<!-- ============ HUB ============ -->
+<section class="screen" id="hub" aria-label="The games">
+  <div class="col">
+    <header class="hhead">
+      <div class="kick" id="suiteKick">A suite in five parts</div>
+      <h1 id="hubTitle">Begin with the first.</h1>
+      <p id="hubSub">Play them in order. Each one is watching something different.</p>
+      <div class="prog" id="prog" aria-hidden="true"></div>
+    </header>
+
+    <nav class="list" id="list" aria-label="The five games"></nav>
+
+    <section id="cliff" aria-live="polite">
+      <div class="rule">Transmission continues</div>
+      <p class="cliffline" id="cliffLine">You thought there were three.<br><em>The mirror isn’t finished with you.</em></p>
+      <button class="notifyLink" id="notifyOpen" type="button">Tell me when they’re out</button>
+
+      <div class="timer" id="timer">
+        <div class="lab" id="timerLab">T-minus</div>
+        <div class="v" id="timerV">24<span class="c">:</span>00<span class="c">:</span>00</div>
+        <div class="sub" id="timerSub">until the last two doors open to everyone else</div>
+      </div>
+
+      <div class="unlock" id="unlockBox">
+        <h2>Unlock Games 4 &amp; 5</h2>
+        <p class="p">Don’t wait for the clock. Both remaining games, unlocked on this device, for a one-time <span class="price" id="priceTxt">£10</span>.</p>
+        <button class="btn primary big" id="buyBtn">Unlock Games 4 &amp; 5 — <span id="priceBtn">£10</span></button>
+        <div class="or">Already paid?</div>
+        <form class="codeRow" id="codeForm" autocomplete="off">
+          <label class="sr" for="codeIn">Access code</label>
+          <input id="codeIn" name="code" placeholder="Access code" inputmode="text" autocapitalize="characters" spellcheck="false" maxlength="64">
+          <button class="btn" type="submit" id="codeBtn">Unlock</button>
+        </form>
+        <div class="msg" id="codeMsg" role="status"></div>
+        <div class="fine">After paying you’ll receive an access code or a vault link. Opening the link unlocks this page automatically. Access is saved in this browser only, so keep your code to unlock on another device.</div>
+      </div>
+      <div class="opened" id="openedNote" hidden>The vault is open on this device. Go gently.</div>
+    </section>
+
+    <footer class="colo">
+      <div class="mark" id="markHub"></div>
+      <button class="ibtn gear" id="gearBtn" aria-label="Creator settings" title="Creator settings">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>
+      </button>
+    </footer>
+  </div>
+</section>
+
+<!-- ============ CREATOR DRAWER ============ -->
+<div id="scrim"></div>
+<aside id="drawer" role="dialog" aria-modal="true" aria-labelledby="drTitle" aria-hidden="true">
+  <div style="display:flex;justify-content:space-between;align-items:center"><h3 id="drTitle">Creator drawer</h3><button class="sbtn" id="drClose">Done</button></div>
+  <p class="sub">For testing. Nothing here is shown to players unless they find the dial.</p>
+  <div class="row">
+    <label for="swPreview">Mark Game 1–3 Complete (Preview)<small>Simulates g1_done, g2_done and g3_done without touching them.</small></label>
+    <input type="checkbox" class="sw" id="swPreview">
+  </div>
+  <div class="row">
+    <label>Restart the 24-hour countdown<small>Clears the saved start time. It restarts the next time the cliffhanger shows.</small></label>
+    <button class="sbtn" id="resetTimer">Reset</button>
+  </div>
+  <div class="row">
+    <label>Fast-forward countdown<small>Moves the clock to 10 seconds left, to check what happens at zero.</small></label>
+    <button class="sbtn" id="ffTimer">10s left</button>
+  </div>
+  <div class="row">
+    <label>Lock the vault again<small>Removes the unlock from this browser.</small></label>
+    <button class="sbtn" id="relock">Re-lock</button>
+  </div>
+  <div class="row">
+    <label>Reset hub progress<small>Clears g1–g3_done, preview, countdown, vault and the email popup. Game saves are kept.</small></label>
+    <button class="sbtn" id="resetAll">Reset all</button>
+  </div>
+  <div class="state" id="stateDump"></div>
+</aside>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<div id="pop" role="dialog" aria-modal="true" aria-labelledby="popT" aria-hidden="true">
+  <div class="box">
+    <button class="x" id="popX" aria-label="Close">×</button>
+    <div class="k">IV · V</div>
+    <h2 id="popT">Two more are coming.</h2>
+    <p id="popP">Leave your email and you’ll hear the moment games 4 and 5 are out. One message. Nothing else.</p>
+    <form id="notifyForm" novalidate>
+      <label class="sr" for="emailIn">Email address</label>
+      <input id="emailIn" type="email" name="email" placeholder="you@example.com" autocomplete="email" inputmode="email" required>
+      <button class="btn primary big" type="submit" id="notifyBtn">Notify me</button>
+    </form>
+    <div class="msg" id="notifyMsg" role="status"></div>
+    <button class="later" id="popLater" type="button">Not now</button>
+  </div>
+</div>
+
+<script>
+/* =====================================================================
+   CONFIG — edit these
+   ===================================================================== */
+
+// Your £10 checkout (Stripe Payment Link, Lemon Squeezy, Gumroad…).
+// Tip: set the checkout's "after payment" redirect to  https://YOUR-SITE/?vault=YOUR-CODE
+// false = games 4 & 5 aren't deployed yet: hide the £10 / access-code block and ignore ?vault=
+const VAULT_ENABLED = false;
+
+const UNLOCK_CHECKOUT_URL = 'https://buy.stripe.com/REPLACE_ME';
+const UNLOCK_PRICE_LABEL  = '£10';
+
+// Where games live, relative to this page.
+const GAME_PATHS  = { 1:'./game-1/', 2:'./game-2/', 3:'./game-3/' };
+const VAULT_PATHS = { 4:'./vault/game-4/', 5:'./vault/game-5/' };
+
+// Accepted access codes, stored as hashes so they don't sit in plain text.
+// To add one, open the console on this page and run:  __hub.hash('YOUR-CODE')
+// then paste the result here. (Codes ignore case, spaces and dashes.)
+const VAULT_CODE_HASHES = ['10t22p4pdd9'];
+
+// Where the "notify me" email goes. Paste a form endpoint that accepts a POST with an
+// `email` field, e.g. Formspree (https://formspree.io/f/xxxx), Getform, Basin, or a
+// Google Apps Script web app. Left empty, emails are NOT collected anywhere.
+const NOTIFY_ENDPOINT = '';
+
+const COUNTDOWN_MS = 24 * 60 * 60 * 1000;   // T-minus 24:00:00
+const SUITE_NAME   = 'A suite in five parts';
+
+/* NOTE: everything above runs in the visitor's browser. The code check and the
+   vault folder are a polite gate, not protection: anyone who knows the vault URL
+   can open games 4 and 5 directly. See the notes that came with this file. */
+
+/* ===================================================================== */
+const GAMES = [
+  { n:1, t:'A Game That Plays You Back', s:'A quiet puzzle about getting through doors.' },
+  { n:2, t:'The Night Shift at Lost & Found', s:'Sort what other people left behind.' },
+  { n:3, t:'The Last Listener', s:'Turn the dial. Someone is still broadcasting.' },
+];
+const VAULT = [
+  { n:4, t:'09:00 AM', s:'A routine morning at the office.' },
+  { n:5, t:'LIMIT', s:'Hold on. Let go. Stop just short.' },
+];
+const ROMAN = {1:'I',2:'II',3:'III',4:'IV',5:'V'};
+
+const K = { notified:'hub_notified', popSeen:'hub_notify_seen', preview:'hub_preview', start:'hub_cliff_start', seen:'hub_cliff_seen', vault:'hub_vault', muted:'hub_muted' };
+
+/* ---------- storage helpers (never throw) ---------- */
+const ls = {
+  get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } },
+  set(k,v){ try { localStorage.setItem(k,String(v)); } catch(e){} },
+  del(k){ try { localStorage.removeItem(k); } catch(e){} },
+};
+const truthy = v => v!=null && v!=='' && v!=='0' && v!=='false' && v!=='null';
+const isPreview = () => ls.get(K.preview)==='1';
+const isDone = n => isPreview() || truthy(ls.get('g'+n+'_done'));
+const isUnlocked = () => VAULT_ENABLED && truthy(ls.get(K.vault));
+
+/* ---------- small hash (cyrb53) ---------- */
+function hash(str){
+  str = String(str||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+  let h1 = 0xdeadbeef ^ 53, h2 = 0x41c6ce57 ^ 53;
+  for (let i=0;i<str.length;i++){ const c=str.charCodeAt(i); h1=Math.imul(h1^c,2654435761); h2=Math.imul(h2^c,1597334677); }
+  h1 = Math.imul(h1^(h1>>>16),2246822507) ^ Math.imul(h2^(h2>>>13),3266489909);
+  h2 = Math.imul(h2^(h2>>>16),2246822507) ^ Math.imul(h1^(h1>>>13),3266489909);
+  return (4294967296*(2097151&h2)+(h1>>>0)).toString(36);
+}
+const codeOk = c => !!c && VAULT_CODE_HASHES.includes(hash(c));
+
+/* ---------- audio (procedural, subtle) ---------- */
+const AU = (()=>{
+  let ctx=null, master=null, muted = ls.get(K.muted)==='1';
+  function init(){
+    if (ctx) { if (ctx.state==='suspended') ctx.resume(); return true; }
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false;
+    try { ctx = new AC(); master = ctx.createGain(); master.gain.value = muted?0:0.5; master.connect(ctx.destination); } catch(e){ ctx=null; return false; }
+    return true;
+  }
+  function tone(f, dur, {type='sine', vol=.12, at=0, glide=0, attack=.008}={}){
+    if (!ctx || muted) return;
+    const t = ctx.currentTime + at, o = ctx.createOscillator(), g = ctx.createGain();
+    o.type=type; o.frequency.setValueAtTime(f,t); if (glide) o.frequency.exponentialRampToValueAtTime(Math.max(20,f*glide), t+dur);
+    g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(vol,t+attack); g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+    o.connect(g); g.connect(master); o.start(t); o.stop(t+dur+.05);
+  }
+  function noise(dur,{vol=.05,at=0,freq=900,q=.7}={}){
+    if (!ctx || muted) return;
+    const t=ctx.currentTime+at, n=Math.floor(ctx.sampleRate*dur), b=ctx.createBuffer(1,n,ctx.sampleRate), d=b.getChannelData(0);
+    for (let i=0;i<n;i++) d[i]=Math.random()*2-1;
+    const s=ctx.createBufferSource(); s.buffer=b; const f=ctx.createBiquadFilter(); f.type='bandpass'; f.frequency.value=freq; f.Q.value=q;
+    const g=ctx.createGain(); g.gain.setValueAtTime(.0001,t); g.gain.exponentialRampToValueAtTime(vol,t+dur*.3); g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+    s.connect(f); f.connect(g); g.connect(master); s.start(t); s.stop(t+dur+.05);
+  }
+  return {
+    init,
+    get muted(){ return muted; },
+    setMuted(m){ muted=m; ls.set(K.muted, m?'1':'0'); if (master) master.gain.setTargetAtTime(m?0:.5, ctx.currentTime, .03); },
+    tap(){ tone(880,.07,{vol:.05,type:'triangle'}); },
+    soft(){ tone(520,.12,{vol:.045}); },
+    start(){ tone(392,1.2,{vol:.09}); tone(587.3,1.4,{vol:.06,at:.12}); tone(784,1.6,{vol:.03,at:.24}); },
+    reveal(){ noise(1.1,{vol:.08,freq:300,q:.4}); tone(55,2.4,{vol:.14,type:'sawtooth',glide:.9,attack:.4}); tone(58.3,2.4,{vol:.08,type:'sine',attack:.5});
+              tone(1244,.05,{vol:.04,type:'square',at:.25}); tone(1174,.05,{vol:.04,type:'square',at:.42}); },
+    unlock(){ [523.3,659.3,784,1046.5].forEach((f,i)=>tone(f,1.1,{vol:.07,at:i*.11})); noise(.6,{vol:.02,freq:4000,at:.3}); },
+    err(){ tone(196,.18,{vol:.08,type:'triangle'}); tone(164.8,.26,{vol:.08,type:'triangle',at:.14}); },
+    tick(){ tone(2200,.02,{vol:.012,type:'square'}); },
+  };
+})();
+
+/* ---------- dom ---------- */
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function toast(t){ const el=$('toast'); el.textContent=t; el.classList.add('on'); clearTimeout(toast._t); toast._t=setTimeout(()=>el.classList.remove('on'),2600); }
+
+const markHTML = full => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5v19"/><path d="M12 5.5a6.5 6.5 0 0 0 0 13"/><path d="M12 8.5a3.5 3.5 0 0 1 0 7" opacity=".6"/></svg>
+  <div><b>${full ? esc(SUITE_NAME)+' · I–V' : 'Games that play you back'}</b><br>Every reading in this series is a reflection, not a clinical diagnosis.</div>`;
+$('markOpen').innerHTML = markHTML(true); $('markHub').innerHTML = markHTML(true);
+$('priceTxt').textContent = $('priceBtn').textContent = UNLOCK_PRICE_LABEL;
+
+/* ---------- screens ---------- */
+function show(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on', s.id===id));
+  window.scrollTo(0,0);
+}
+$('startBtn').addEventListener('click', ()=>{
+  AU.init(); AU.start();
+  show('hub'); render();
+  try { history.replaceState(null,'','#games'); } catch(e){}
+});
+// tap anywhere on the opening to skip the slow fade
+$('open').addEventListener('pointerdown', e=>{ if (!e.target.closest('button')) $('open').classList.add('fast'); });
+
+/* ---------- render ---------- */
+// "revealed" = the player has finished game 3 AND tried to open game 4 or 5
+const isRevealed = () => isDone(3) && ls.get(K.seen)==='1';
+function cardHTML(n, t, sub, href, cls, st){
+  return `<a class="card${cls}" href="${esc(href)}" data-g="${n}" data-sfx="tap">
+      <div class="num">${ROMAN[n]}</div>
+      <div><div class="t">${esc(t)}</div><div class="s">${esc(sub)}</div></div>
+      <div class="st">${st}</div>${cls.includes('locked')?'<div class="wm" aria-hidden="true"><span>Coming Soon</span></div>':''}</a>`;
+}
+function render(){
+  const unlocked = isUnlocked(), revealed = isRevealed() && !unlocked;
+  const d = [1,2,3,4,5].map(n => n<=3 ? isDone(n) : truthy(ls.get('g'+n+'_done')));
+  const nextIdx = d.findIndex(x=>!x);
+  const all = [...GAMES, ...VAULT];
+  $('list').innerHTML = all.map((g,i)=>{
+    const n=g.n, done=d[i], next=i===nextIdx;
+    const href = n<=3 ? GAME_PATHS[n] : (unlocked ? VAULT_PATHS[n] : '#');
+    if (n>=4 && revealed) return cardHTML(n, g.t, g.s, href, ' locked', '');
+    const st = done ? '✓ Played' : next ? (i===0 && !d.some(Boolean) ? 'Start here →' : 'Play →') : 'Not yet';
+    return cardHTML(n, g.t, g.s, href, (done?' done':'')+(next?' next':''), st);
+  }).join('');
+
+  const doneCount = d.filter(Boolean).length;
+  $('prog').innerHTML = [1,2,3,4,5].map(n=>`<i class="${d[n-1]?'d':(revealed&&n>3?'lk':'')}"></i>`).join('') + `<span>${doneCount} / 5</span>`;
+
+  const nextN = nextIdx+1;
+  if (revealed){ $('hubTitle').textContent='Three down.'; $('hubSub').textContent='That was supposed to be the easy part.'; }
+  else if (nextIdx===-1){ $('hubTitle').textContent='All five.'; $('hubSub').textContent='You’ve seen everything the mirror had.'; }
+  else if (doneCount===0){ $('hubTitle').textContent='Start here: Game 1.'; $('hubSub').textContent='Play them in order. Each one is watching something different.'; }
+  else { $('hubTitle').textContent=`Next: Game ${nextN}.`; $('hubSub').textContent= doneCount===1 ? 'One down. Go back in.' : 'Keep going. Each one is watching something different.'; }
+
+  $('cliff').classList.toggle('on', revealed);
+  if (revealed){
+    $('notifyOpen').hidden = ls.get(K.notified)==='1';
+    $('cliffLine').innerHTML = 'Not yet.<br><em>The mirror isn’t finished with you.</em>';
+    $('timer').hidden = false; $('unlockBox').hidden = !VAULT_ENABLED; $('openedNote').hidden = true;
+    tickTimer();
+  }
+  dumpState();
+}
+
+// clicking game 4 or 5 before it is unlocked
+function tryVault(n){
+  if (!isDone(3)){ AU.soft(); toast(`Finish game ${[1,2,3].find(k=>!isDone(k))} first.`); return; }
+  if (isRevealed()){ openPop(true); return; }
+  ls.set(K.seen,'1');
+  if (!truthy(ls.get(K.start))) ls.set(K.start, Date.now());   // countdown starts at the reveal
+  render(); glitch();
+}
+$('list').addEventListener('click', e=>{
+  const a = e.target.closest('a.card'); if (!a) return;
+  const n = +a.dataset.g;
+  if (n>=4 && !isUnlocked()){ e.preventDefault(); e.stopPropagation(); AU.init(); tryVault(n); }
+}, true);
+
+function glitch(){
+  document.body.classList.remove('glitch'); void document.body.offsetWidth; document.body.classList.add('glitch');
+  $('cliff').classList.remove('reveal'); void $('cliff').offsetWidth; $('cliff').classList.add('reveal');
+  AU.init(); AU.reveal();
+  setTimeout(()=>document.body.classList.remove('glitch'), 1200);
+  if (ls.get(K.notified)!=='1') setTimeout(()=>openPop(true), 1900);
+}
+
+/* ---------- countdown ---------- */
+const pad = n => String(n).padStart(2,'0');
+function tickTimer(){
+  if (!$('cliff').classList.contains('on')) return;
+  let start = parseInt(ls.get(K.start),10);
+  if (!isFinite(start)) { start = Date.now(); ls.set(K.start,start); }
+  const left = Math.max(0, start + COUNTDOWN_MS - Date.now());
+  const s = Math.floor(left/1000), h=Math.floor(s/3600), m=Math.floor(s%3600/60), sec=s%60;
+  $('timerV').innerHTML = `${pad(h)}<span class="c">:</span>${pad(m)}<span class="c">:</span>${pad(sec)}`;
+  if (left<=0){
+    $('timerLab').textContent='T-minus zero';
+    $('timerSub').textContent='The clock has run out. The doors are still locked from this side.';
+  } else {
+    $('timerLab').textContent='T-minus';
+    $('timerSub').textContent='until the last two doors open to everyone else';
+  }
+  $('timer').setAttribute('aria-label', `T-minus ${h} hours ${m} minutes ${sec} seconds`);
+}
+setInterval(tickTimer, 1000);
+
+/* ---------- notify popup ---------- */
+function openPop(on){
+  const p=$('pop'); p.classList.toggle('on',on); p.setAttribute('aria-hidden', on?'false':'true');
+  if (on){ ls.set(K.popSeen,'1'); $('notifyMsg').textContent=''; $('notifyMsg').className='msg'; AU.soft(); setTimeout(()=>$('emailIn').focus({preventScroll:true}), 350); }
+}
+$('popX').addEventListener('click', ()=>openPop(false));
+$('popLater').addEventListener('click', ()=>openPop(false));
+$('pop').addEventListener('click', e=>{ if (e.target.id==='pop') openPop(false); });
+$('notifyOpen').addEventListener('click', ()=>{ AU.init(); openPop(true); });
+async function sendEmail(email){
+  if (!NOTIFY_ENDPOINT){ console.warn('[hub] NOTIFY_ENDPOINT is empty, so this email was not sent anywhere:', email); return true; }
+  const fd = new FormData(); fd.append('email', email); fd.append('source', 'games 4 & 5 notify'); fd.append('page', location.href.split('?')[0]);
+  try {
+    const r = await fetch(NOTIFY_ENDPOINT, { method:'POST', body:fd, headers:{ 'Accept':'application/json' } });
+    return r.ok;
+  } catch(e){
+    // endpoints without CORS headers: fire-and-forget
+    try { await fetch(NOTIFY_ENDPOINT, { method:'POST', body:fd, mode:'no-cors' }); return true; } catch(e2){ return false; }
+  }
+}
+$('notifyForm').addEventListener('submit', async e=>{
+  e.preventDefault(); AU.init();
+  const v=$('emailIn').value.trim(), msg=$('notifyMsg');
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)){ msg.className='msg bad'; msg.textContent='That doesn’t look like an email address.'; AU.err(); return; }
+  $('notifyBtn').disabled=true; msg.className='msg'; msg.textContent='Sending…';
+  const ok = await sendEmail(v);
+  $('notifyBtn').disabled=false;
+  if (ok){
+    ls.set(K.notified,'1'); msg.className='msg good'; msg.textContent='You’re on the list. We’ll find you.'; AU.unlock();
+    $('emailIn').value=''; $('notifyOpen').hidden=true; setTimeout(()=>openPop(false), 1800);
+  } else { msg.className='msg bad'; msg.textContent='Couldn’t send that. Try again in a moment.'; AU.err(); }
+});
+
+/* ---------- unlock ---------- */
+function unlockWith(code, via){
+  if (!codeOk(code)) return false;
+  ls.set(K.vault, '1');
+  AU.init(); AU.unlock();
+  toast(via==='link' ? 'Vault link accepted. Games 4 & 5 are open.' : 'Unlocked. Games 4 & 5 are open.');
+  return true;
+}
+$('buyBtn').addEventListener('click', ()=>{
+  AU.init(); AU.soft();
+  if (!UNLOCK_CHECKOUT_URL || /REPLACE_ME/.test(UNLOCK_CHECKOUT_URL)){ toast('Checkout link isn’t set up yet.'); return; }
+  window.open(UNLOCK_CHECKOUT_URL, '_blank', 'noopener');
+});
+$('codeForm').addEventListener('submit', e=>{
+  e.preventDefault(); AU.init();
+  const v = $('codeIn').value.trim(), msg=$('codeMsg');
+  if (!v){ msg.className='msg bad'; msg.textContent='Type the code from your receipt.'; AU.err(); return; }
+  if (unlockWith(v,'code')){ msg.className='msg good'; msg.textContent='Accepted.'; $('codeIn').value=''; render(); }
+  else { msg.className='msg bad'; msg.textContent='That code doesn’t open anything. Check for typos.'; AU.err(); }
+});
+
+// ?vault=CODE  (or #vault=CODE)
+(function readVaultParam(){
+  let code=null;
+  try {
+    const u = new URL(location.href);
+    code = u.searchParams.get('vault');
+    if (!code){ const m = location.hash.match(/vault=([^&]+)/); if (m) code=decodeURIComponent(m[1]); }
+    if (code!==null){
+      u.searchParams.delete('vault');
+      history.replaceState(null,'', u.pathname + (u.search||'') + '#games');
+    }
+  } catch(e){}
+  if (code!==null && VAULT_ENABLED){
+    if (unlockWith(code,'link')) { window.__vaultViaLink = true; }
+    else setTimeout(()=>toast('That vault link isn’t valid.'), 300);
+  }
+})();
+
+/* ---------- mute ---------- */
+function paintMute(){
+  $('icoOn').style.display = AU.muted?'none':''; $('icoOff').style.display = AU.muted?'':'none';
+  $('muteBtn').setAttribute('aria-pressed', AU.muted?'true':'false');
+  $('muteBtn').setAttribute('aria-label', AU.muted?'Unmute sound':'Mute sound');
+}
+$('muteBtn').addEventListener('click', ()=>{ AU.init(); AU.setMuted(!AU.muted); paintMute(); if(!AU.muted) AU.tap(); });
+paintMute();
+
+// soft click on cards / buttons
+document.addEventListener('click', e=>{
+  const el = e.target.closest('[data-sfx],.sbtn,.gear'); if (!el) return;
+  AU.init(); AU.tap();
+  // let the sound start before navigating away
+  if (el.tagName==='A' && el.href && !e.metaKey && !e.ctrlKey && !e.shiftKey && e.button===0){
+    e.preventDefault(); const href=el.href; setTimeout(()=>{ location.href=href; }, 120);
+  }
+});
+
+/* ---------- creator drawer ---------- */
+function openDrawer(on){
+  $('drawer').classList.toggle('on',on); $('scrim').classList.toggle('on',on);
+  $('drawer').setAttribute('aria-hidden', on?'false':'true');
+  if (on){ $('swPreview').checked = isPreview(); dumpState(); $('swPreview').focus(); }
+}
+$('gearBtn').addEventListener('click', ()=>openDrawer(true));
+$('scrim').addEventListener('click', ()=>openDrawer(false));
+$('drClose').addEventListener('click', ()=>openDrawer(false));
+document.addEventListener('keydown', e=>{ if (e.key==='Escape'){ openDrawer(false); openPop(false); } });
+$('swPreview').addEventListener('change', e=>{ ls.set(K.preview, e.target.checked?'1':'0'); render(); });
+$('resetTimer').addEventListener('click', ()=>{ ls.del(K.start); render(); toast('Countdown restarted.'); });
+$('ffTimer').addEventListener('click', ()=>{ ls.set(K.start, Date.now() - COUNTDOWN_MS + 10000); tickTimer(); dumpState(); toast('10 seconds left.'); });
+$('relock').addEventListener('click', ()=>{ ls.del(K.vault); render(); toast('Vault locked again.'); });
+$('resetAll').addEventListener('click', ()=>{
+  ['g1_done','g2_done','g3_done',K.preview,K.start,K.seen,K.vault,K.notified,K.popSeen].forEach(ls.del);
+  $('swPreview').checked=false; render(); toast('Hub progress cleared.');
+});
+function dumpState(){
+  const keys=['g1_done','g2_done','g3_done',K.preview,K.start,K.vault,K.notified];
+  $('stateDump').textContent = keys.map(k=>`${k} = ${ls.get(k) ?? '—'}`).join('\n');
+}
+
+/* ---------- stay in sync (back button, other tabs) ---------- */
+window.addEventListener('storage', ()=>{ if ($('hub').classList.contains('on')) render(); });
+window.addEventListener('pageshow', e=>{ if (e.persisted && $('hub').classList.contains('on')) render(); });
+document.addEventListener('visibilitychange', ()=>{ if (!document.hidden && $('hub').classList.contains('on')) render(); });
+
+/* ---------- boot ---------- */
+if (/#games/.test(location.hash) || window.__vaultViaLink){ show('hub'); render(); }
+if (new URLSearchParams(location.search).has('creator')){ show('hub'); render(); openDrawer(true); }
+
+// console helpers
+window.__hub = { hash, render, state:()=>({ done:[1,2,3].map(isDone), preview:isPreview(), unlocked:isUnlocked(), start:ls.get(K.start) }) };
+</script>
+</body>

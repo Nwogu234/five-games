@@ -1,0 +1,1431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#ECE7DE">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="description" content="A small, quiet puzzle game about getting through doors.">
+<title>A Game That Plays You Back</title>
+<style>
+:root{
+  --bg:#ECE7DE; --ink:#434b57; --soft:#8d9198; --line:rgba(67,75,87,.18); --accent:#E3A257;
+  --btn:rgba(67,75,87,.08); --btnline:rgba(67,75,87,.22);
+  --serif: ui-serif, "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --sans: ui-sans-serif, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+body.act2{
+  --bg:#111113; --ink:#ECE8E1; --soft:#76757b; --line:rgba(236,232,225,.14); --accent:#9E2232;
+  --btn:rgba(236,232,225,.06); --btnline:rgba(236,232,225,.18);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;height:100%;overflow:hidden;background:var(--bg);overscroll-behavior:none;
+  touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
+body{position:fixed;inset:0;height:100vh;height:100dvh;width:100%;font-family:var(--serif);color:var(--ink);transition:background-color 1.2s ease,color 1.2s ease}
+button{font:inherit;color:inherit;-webkit-tap-highlight-color:transparent}
+#app{position:absolute;inset:0;display:flex;flex-direction:column}
+#hud{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:calc(env(safe-area-inset-top,0px) + 8px) 12px 6px 16px;min-height:52px;position:relative;z-index:5}
+#lvl{font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--soft);opacity:0;transition:opacity 1s;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#lvl.show{opacity:1}
+.hbtns{display:flex;gap:6px}
+.ibtn{width:40px;height:40px;border-radius:50%;border:1px solid var(--btnline);background:var(--btn);display:grid;place-items:center;cursor:pointer;padding:0}
+.ibtn svg{width:18px;height:18px;stroke:var(--ink);fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;opacity:.8}
+.ibtn.hidden{visibility:hidden}
+#stage{flex:1 1 auto;position:relative;min-height:0}
+#game{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#narr{position:absolute;left:0;right:0;top:4px;padding:0 22px;text-align:center;font-style:italic;font-size:clamp(15px,4.2vw,19px);
+  line-height:1.45;pointer-events:none;opacity:0;transition:opacity 1.4s ease;text-shadow:0 0 18px var(--bg),0 0 6px var(--bg)}
+#narr.show{opacity:1}
+#insc{position:absolute;left:0;right:0;bottom:8px;padding:0 26px;text-align:center;font-size:clamp(14px,3.9vw,17px);line-height:1.5;
+  letter-spacing:.02em;pointer-events:none;opacity:0;transition:opacity 1.6s ease;color:var(--ink);text-shadow:0 0 16px var(--bg),0 0 6px var(--bg)}
+#insc.show{opacity:.92}
+#insc::before{content:"";display:block;width:28px;height:1px;background:var(--soft);margin:0 auto 8px;opacity:.6}
+#prompt{position:absolute;left:50%;bottom:44px;transform:translateX(-50%);font-family:var(--sans);font-size:13px;letter-spacing:.04em;
+  padding:7px 14px;border-radius:20px;background:var(--btn);border:1px solid var(--btnline);pointer-events:none;opacity:0;transition:opacity .5s;white-space:nowrap;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+#prompt.show{opacity:1}
+#controls{flex:0 0 auto;height:calc(158px + env(safe-area-inset-bottom,0px));padding:0 22px env(safe-area-inset-bottom,0px);display:none;
+  align-items:center;justify-content:space-between;position:relative;z-index:4}
+body.touch #controls{display:flex}
+#joy{width:128px;height:128px;border-radius:50%;border:1px solid var(--btnline);background:var(--btn);position:relative;touch-action:none}
+#joy::after{content:"";position:absolute;inset:38%;border-radius:50%;border:1px dashed var(--btnline)}
+#knob{position:absolute;width:52px;height:52px;border-radius:50%;left:38px;top:38px;background:var(--ink);opacity:.22;transition:opacity .2s;pointer-events:none}
+#joy.on #knob{opacity:.42}
+#act{width:92px;height:92px;border-radius:50%;border:1px solid var(--btnline);background:var(--btn);display:grid;place-items:center;font-size:30px;touch-action:none;cursor:pointer;position:relative}
+#act.on{background:var(--btnline)}
+#act svg{position:absolute;inset:-6px;width:104px;height:104px;transform:rotate(-90deg);pointer-events:none}
+#act circle{fill:none;stroke:var(--accent);stroke-width:3;stroke-dasharray:308;stroke-dashoffset:308;stroke-linecap:round}
+.hint{font-family:var(--sans);font-size:11px;color:var(--soft);letter-spacing:.08em;text-align:center;position:absolute;left:0;right:0;bottom:calc(8px + env(safe-area-inset-bottom,0px));pointer-events:none}
+.overlay{position:absolute;inset:0;z-index:20;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px}
+.overlay.show{display:flex}
+#title{background:radial-gradient(ellipse at 50% 40%,rgba(236,231,222,.72),rgba(236,231,222,.96) 70%)}
+#title h1{font-weight:400;font-size:clamp(30px,9vw,52px);line-height:1.08;margin:0 0 14px;letter-spacing:-.01em}
+#title h1 em{font-style:italic;display:block}
+#title p.sub{margin:0 0 34px;color:var(--soft);font-style:italic;font-size:clamp(15px,4vw,18px)}
+.tbtn{display:block;min-width:200px;margin:8px auto;padding:13px 26px;border-radius:30px;border:1px solid var(--btnline);background:var(--btn);font-size:17px;letter-spacing:.06em;cursor:pointer}
+.tbtn.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tlink{background:none;border:none;color:var(--soft);font-family:var(--sans);font-size:12px;letter-spacing:.1em;text-transform:uppercase;margin-top:18px;cursor:pointer;padding:8px}
+#title .ctrl{position:absolute;bottom:calc(22px + env(safe-area-inset-bottom,0px));left:0;right:0;font-family:var(--sans);font-size:12px;color:var(--soft);letter-spacing:.06em;line-height:1.7}
+#black{background:#000;color:#e9e6e0}
+#gtext{max-width:560px;font-size:clamp(19px,5.4vw,28px);line-height:1.5;font-style:italic;min-height:6em}
+#gtext span{opacity:0;transition:opacity .25s}
+#gtext span.on{opacity:1}
+#gtext .gap{display:block;height:.9em}
+#gcont{margin-top:40px;opacity:0;transition:opacity 2s;font-family:var(--sans);font-size:12px;letter-spacing:.24em;text-transform:uppercase;color:#8a8790;background:none;border:none;cursor:pointer;padding:12px}
+#gcont.show{opacity:1}
+#mirror{background:#0f0f11;color:#ECE8E1;justify-content:flex-start;padding:0;overflow:hidden}
+#mscroll{position:absolute;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;overscroll-behavior:contain;padding:calc(env(safe-area-inset-top,0px) + 48px) 22px calc(env(safe-area-inset-bottom,0px) + 60px)}
+#mwrap{max-width:560px;margin:0 auto;text-align:left}
+#mirror h2{font-weight:400;letter-spacing:.5em;text-align:center;font-size:15px;color:#9a98a0;margin:0 0 36px;padding-left:.5em}
+#mirror .arch{text-align:center;font-style:italic;font-size:clamp(26px,7.5vw,38px);margin:0 0 30px;line-height:1.2}
+#mirror p{font-size:clamp(16px,4.3vw,19px);line-height:1.65;margin:0 0 20px;opacity:0;transform:translateY(6px);transition:opacity 1.6s ease,transform 1.6s ease}
+#mirror p.on{opacity:.94;transform:none}
+#mirror p.close{font-style:italic;color:#c9c4bd}
+#cardwrap{margin:38px auto 14px;text-align:center;opacity:0;transition:opacity 2s}
+#cardwrap.on{opacity:1}
+#cardimg{width:min(100%,360px);border-radius:10px;box-shadow:0 20px 60px rgba(0,0,0,.6);display:block;margin:0 auto 18px}
+.mbtns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+#mirror .tbtn{margin:0;min-width:150px;font-size:15px;border-color:rgba(236,232,225,.22);background:rgba(236,232,225,.06);color:#ECE8E1}
+#mirror .tbtn.primary{background:#ECE8E1;color:#111;border-color:#ECE8E1}
+#mirror .tlink{display:block;margin:34px auto 0;color:#6d6b72}
+#mirror .decode{display:block;margin:22px auto 0;background:none;border:none;border-bottom:1px solid rgba(236,232,225,.25);color:#cfcac2;font-size:16px;font-style:italic;letter-spacing:.02em;padding:6px 2px;cursor:pointer;transition:color .3s,border-color .3s}
+#mirror .decode:hover{color:#fff;border-color:#9E2232}
+#dossier{max-height:0;overflow:hidden;opacity:0;transition:max-height 1.2s ease,opacity 1.2s ease;margin-top:8px}
+#dossier.open{opacity:1}
+#dossier section{border-top:1px solid rgba(236,232,225,.12);padding-top:26px;margin-top:30px}
+#dossier h3{font-family:var(--sans);font-weight:500;font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:#9a98a0;margin:0 0 16px}
+#dossier p,#dossier li{opacity:.92;transform:none;font-size:clamp(15px,4.1vw,18px);line-height:1.65;margin:0 0 16px}
+#dossier p.facts{color:#bdb8b0;font-style:italic}
+#dossier b{font-weight:600;color:#fff}
+#dossier ol{list-style:none;counter-reset:r;padding:0;margin:0}
+#dossier li{counter-increment:r;position:relative;padding-left:34px}
+#dossier li::before{content:counter(r);position:absolute;left:0;top:1px;width:22px;height:22px;border-radius:50%;border:1px solid #9E2232;color:#d9b3b8;font-family:var(--sans);font-size:12px;display:grid;place-items:center}
+#dossier p.note{font-family:var(--sans);font-size:12px;color:#6d6b72;letter-spacing:.03em;margin-top:30px}
+#toast{position:fixed;left:50%;bottom:calc(30px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:#ECE8E1;color:#111;padding:9px 16px;border-radius:20px;font-family:var(--sans);font-size:13px;opacity:0;transition:opacity .4s;z-index:50;pointer-events:none}
+#toast.show{opacity:1}
+@media (min-width:700px) and (min-height:600px){ #controls{height:150px} }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="hud">
+    <div id="lvl"></div>
+    <div class="hbtns">
+      <button class="ibtn hidden" id="btnRestart" aria-label="Restart room"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4.5h4.5"/></svg></button>
+      <button class="ibtn" id="btnMute" aria-label="Toggle sound"><svg viewBox="0 0 24 24" id="muteIcon"></svg></button>
+    </div>
+  </div>
+  <div id="stage">
+    <canvas id="game"></canvas>
+    <div id="narr"></div>
+    <div id="insc"></div>
+    <div id="prompt"></div>
+  </div>
+  <div id="controls">
+    <div id="joy"><div id="knob"></div></div>
+    <div id="act" aria-label="Action">✦<svg viewBox="0 0 104 104"><circle cx="52" cy="52" r="49"/></svg></div>
+  </div>
+</div>
+
+<div class="overlay" id="title">
+  <h1>A Game<em>That Plays You Back</em></h1>
+  <p class="sub">a small, quiet game about getting through doors</p>
+  <div id="tbtns"></div>
+  <div class="ctrl" id="tctrl"></div>
+</div>
+
+<div class="overlay" id="black">
+  <div id="gtext"></div>
+  <button id="gcont">tap to continue</button>
+</div>
+
+<div class="overlay" id="mirror">
+  <div id="mscroll"><div id="mwrap"></div></div>
+</div>
+<div id="toast"></div>
+
+<script>
+(() => {
+'use strict';
+
+/* =========================================================================
+   CONSTANTS & LEVELS
+   Legend:  # wall   . floor   S start   E exit   ^ spikes   C companion
+            I inscription (wall)   P plate   D blast door   L lever
+            G light gate   o light mote   B stone block
+   Act-2 only: ~ collapsed chasm  h haunted (pulsing)  b companion bridge
+            O open door  X sealed wall  r remains
+   ========================================================================= */
+const GW = 11, GH = 14;
+const SAVE_KEY = 'agtpyb.save.v1', MUTE_KEY = 'agtpyb.muted';
+
+const LEVELS = [
+  { type:'spike', name:'Threshold', a2name:'Threshold, Backwards',
+    map:[
+      "###########",
+      "#####E....#",
+      "#####.#...#",
+      "#####^###.#",
+      "#####C#...#",
+      "#####.#.###",
+      "#####.#...#",
+      "#####.###.#",
+      "#####.#...#",
+      "#####.#.###",
+      "#####.#...#",
+      "#####.###.#",
+      "##I..S....#",
+      "###########"],
+    insc:"Every room is a question. Most people only hear the door.",
+    insc2:"You heard the door. Did you ever hear the question?",
+    spot:[5,3],
+    a2:{ spare:{ set:[[5,3,'b']] },
+         sac:{ set:[[5,3,'~'],[9,3,'h'],[7,5,'h'],[9,7,'h'],[7,9,'h'],[9,11,'h']] } } },
+
+  { type:'door', name:'The Quiet Door', a2name:'Behind the Door',
+    map:[
+      "###########",
+      "#####E##L.#",
+      "#####D###.#",
+      "##PC...#..#",
+      "###....#.##",
+      "###....#..#",
+      "###....##.#",
+      "###....#..#",
+      "##I....#.##",
+      "###....#..#",
+      "###....##.#",
+      "###....#..#",
+      "###..S....#",
+      "###########"],
+    insc:"Some doors only open from the inside.",
+    insc2:"It is still on the inside.",
+    spot:[3,4],
+    a2:{ spare:{ set:[[3,7,'P'],[4,7,'O'],[5,7,'O'],[6,7,'#']], allies:[{x:3,y:7}] },
+         sac:{ set:[[3,3,'X'],[3,7,'X'],[4,7,'X'],[5,7,'X'],[6,7,'X'],[7,3,'.'],[8,4,'h'],[9,6,'h'],[8,8,'h'],[9,10,'h']], sealed:[2,3] } } },
+
+  { type:'light', name:'Lantern', a2name:'Lantern, Remembered',
+    map:[
+      "###########",
+      "#o.##E##.o#",
+      "##.##G##.##",
+      "#..#C.##..#",
+      "#.###.###.#",
+      "#...#.#...#",
+      "###.#.#.###",
+      "#...#.#...#",
+      "#.###.###.#",
+      "#...#.#...#",
+      "###.#.#.###",
+      "#.........#",
+      "#o..#S#..I#",
+      "###########"],
+    insc:"Light that is borrowed is still light that is owed.",
+    insc2:"Owed. Owed. Owed.",
+    spot:[5,3],
+    a2:{ spare:{ set:[], allies:[{x:4,y:3,follow:true}] },
+         sac:{ set:[[5,5,'h'],[5,7,'h'],[5,9,'h'],[4,11,'h'],[6,11,'h']], husk:[4,3] } } },
+
+  { type:'spike', name:'The Narrow Bridge', a2name:'The Bridge Remembers',
+    map:[
+      "###########",
+      "#########E#",
+      "#########.#",
+      "#.....C^..#",
+      "#.#######.#",
+      "#.#######.#",
+      "#.#######D#",
+      "#.#.......#",
+      "#.#.B.....#",
+      "#.#.......#",
+      "#.#....P..#",
+      "#...I.....#",
+      "#S#########",
+      "###########"],
+    insc:"A bridge never asks who will cross it.",
+    insc2:"It asked. You just did not stop to hear it.",
+    spot:[7,3],
+    a2:{ spare:{ set:[[7,3,'b']] },
+         sac:{ set:[[7,3,'~'],[3,9,'h'],[4,9,'h'],[5,9,'h'],[6,9,'h'],[7,9,'h'],[8,9,'h'],[9,9,'h'],[1,7,'h']], wave:true } } },
+
+  { type:'door', name:'The Weight', a2name:'The Weight, Returned',
+    map:[
+      "###########",
+      "#E##L...#.#",
+      "#D####.##.#",
+      "#.##...#..#",
+      "#.CP#.###.#",
+      "#.###.#...#",
+      "#.###.#.###",
+      "#.#...#...#",
+      "#.#.#####.#",
+      "#.#.#.....#",
+      "#.I.#.###.#",
+      "#.#...#...#",
+      "#........S#",
+      "###########"],
+    insc:"What you leave behind does not stop existing.",
+    insc2:"It kept existing. In there. Without you.",
+    spot:[2,4],
+    a2:{ spare:{ set:[], allies:[{x:2,y:4}] },
+         sac:{ set:[[2,4,'X'],[1,6,'~'],[2,3,'.'],[3,3,'.'],[5,5,'h'],[3,9,'h'],[6,12,'h']], sealed:[3,4] } } },
+
+  { type:'light', name:'The Last Light', a2name:'The Dark You Left',
+    map:[
+      "###########",
+      "#o.##E##.o#",
+      "#..##G##..#",
+      "#.^#C..#^.#",
+      "#..#.#.#..#",
+      "#.#.....#.#",
+      "#.#.^#^.#.#",
+      "#...#o#...#",
+      "#.#.....#.#",
+      "#.#^#.#^#.#",
+      "#.........#",
+      "#.#.#.#.#I#",
+      "#o...S....#",
+      "###########"],
+    insc:"At the end, the rooms will want to know who built them.",
+    insc2:"You did. Every wall of it.",
+    spot:[5,3],
+    a2:{ spare:{ set:[[5,4,'.'],[5,6,'.']], allies:[{x:4,y:3,follow:true}] },
+         sac:{ set:[[6,4,'h'],[7,6,'h'],[5,9,'h'],[3,10,'h'],[7,10,'h'],[3,5,'^']], husk:[4,3] } } }
+];
+const ROMAN = ['I','II','III','IV','V','VI'];
+
+/* =========================================================================
+   SAVE
+   ========================================================================= */
+const store = {
+  get(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } },
+  set(k,v){ try{ localStorage.setItem(k,v); }catch(e){} },
+  del(k){ try{ localStorage.removeItem(k); }catch(e){} }
+};
+const freshSave = () => ({ v:1, phase:'new', level:0, a1:[], a2:[], began:0 });
+let save = freshSave();
+try { const raw = store.get(SAVE_KEY); if (raw) { const s = JSON.parse(raw); if (s && s.v === 1) save = s; } } catch(e) {}
+function persist(){ store.set(SAVE_KEY, JSON.stringify(save)); }
+
+/* =========================================================================
+   AUDIO — everything synthesized
+   ========================================================================= */
+const AU = {
+  ctx:null, master:null, wet:null, pad:null, padAct:0, muted: store.get(MUTE_KEY) === '1', drainOsc:null,
+  init(){
+    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    const c = this.ctx = new AC();
+    this.master = c.createGain(); this.master.gain.value = this.muted ? 0 : 0.9;
+    const comp = c.createDynamicsCompressor(); comp.threshold.value = -18; comp.ratio.value = 3;
+    this.master.connect(comp); comp.connect(c.destination);
+    // cheap space: two feedback delays
+    this.wet = c.createGain(); this.wet.gain.value = 0.32;
+    [0.19, 0.31].forEach((t,i) => {
+      const d = c.createDelay(1); d.delayTime.value = t;
+      const fb = c.createGain(); fb.gain.value = 0.42 - i*0.06;
+      const lp = c.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value = 2400 - i*600;
+      this.wet.connect(d); d.connect(lp); lp.connect(fb); fb.connect(d); lp.connect(this.master);
+    });
+    const len = c.sampleRate * 2; this.noise = c.createBuffer(1, len, c.sampleRate);
+    const nd = this.noise.getChannelData(0); for (let i=0;i<len;i++) nd[i] = Math.random()*2-1;
+    if (c.state === 'suspended') c.resume();
+    if (this.wantPad) this.setPad(this.wantPad);
+  },
+  setMuted(m){
+    this.muted = m; store.set(MUTE_KEY, m ? '1':'0');
+    if (this.ctx) this.master.gain.setTargetAtTime(m ? 0 : 0.9, this.ctx.currentTime, 0.08);
+  },
+  out(node, wet=0.6){ node.connect(this.master); if (wet) { const g=this.ctx.createGain(); g.gain.value=wet; node.connect(g); g.connect(this.wet); } },
+  setPad(act){
+    this.wantPad = act;
+    if (!this.ctx || this.padAct === act) return;
+    this.padAct = act;
+    const c = this.ctx, now = c.currentTime;
+    if (this.pad) { const old = this.pad; old.g.gain.cancelScheduledValues(now); old.g.gain.setTargetAtTime(0, now, 1.2); setTimeout(()=>old.nodes.forEach(n=>{try{n.stop()}catch(e){}}), 6000); }
+    const g = c.createGain(); g.gain.value = 0;
+    const lp = c.createBiquadFilter(); lp.type='lowpass';
+    const nodes = [];
+    let notes, type, cut, vol;
+    if (act === 1) { notes=[130.81,196.0,246.94,329.63,392.0]; type='sine'; cut=900; vol=0.045; }
+    else if (act === 2) { notes=[55,58.27,82.41,110,155.56]; type='sawtooth'; cut=340; vol=0.05; }
+    else { notes=[110,164.81,220,246.94,329.63]; type='triangle'; cut=700; vol=0.04; }
+    lp.frequency.value = cut; lp.Q.value = 0.7;
+    notes.forEach((f,i) => {
+      const o = c.createOscillator(); o.type = type; o.frequency.value = f; o.detune.value = (i%2?7:-6);
+      const og = c.createGain(); og.gain.value = 1/notes.length * (i===0?1.3:1);
+      const trem = c.createOscillator(); trem.frequency.value = 0.05 + i*0.023; const tg = c.createGain(); tg.gain.value = 0.35/notes.length;
+      trem.connect(tg); tg.connect(og.gain);
+      o.connect(og); og.connect(lp); o.start(); trem.start(); nodes.push(o, trem);
+    });
+    const lfo = c.createOscillator(); lfo.frequency.value = 0.06; const lg = c.createGain(); lg.gain.value = cut*0.45;
+    lfo.connect(lg); lg.connect(lp.frequency); lfo.start(); nodes.push(lfo);
+    if (act === 2) { // low wind
+      const n = c.createBufferSource(); n.buffer = this.noise; n.loop = true;
+      const bp = c.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value = 260; bp.Q.value = 0.8;
+      const ng = c.createGain(); ng.gain.value = 0.25; n.connect(bp); bp.connect(ng); ng.connect(lp); n.start(); nodes.push(n);
+    }
+    lp.connect(g); this.out(g, 0.5);
+    g.gain.setTargetAtTime(vol, now, 2.2);
+    this.pad = { g, nodes };
+  },
+  tone(f, {t=0, dur=1.2, vol=0.05, type='sine', partial=2.76, wet=0.7, slide=0}={}){
+    if (!this.ctx) return; const c = this.ctx, t0 = c.currentTime + t;
+    const g = c.createGain(); g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0+0.008); g.gain.exponentialRampToValueAtTime(0.0001, t0+dur);
+    const o = c.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t0);
+    if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(20,f*slide), t0+dur);
+    o.connect(g);
+    if (partial) { const o2=c.createOscillator(); o2.frequency.value=f*partial; const g2=c.createGain(); g2.gain.value=0.18; o2.connect(g2); g2.connect(g); o2.start(t0); o2.stop(t0+dur+0.05); }
+    this.out(g, wet); o.start(t0); o.stop(t0+dur+0.05);
+  },
+  noiseBurst({t=0, dur=0.4, vol=0.1, f=800, q=1, type='lowpass', sweep=0}={}){
+    if (!this.ctx) return; const c=this.ctx, t0=c.currentTime+t;
+    const n=c.createBufferSource(); n.buffer=this.noise; const fl=c.createBiquadFilter(); fl.type=type; fl.frequency.setValueAtTime(f,t0); fl.Q.value=q;
+    if (sweep) fl.frequency.exponentialRampToValueAtTime(Math.max(30,f*sweep), t0+dur);
+    const g=c.createGain(); g.gain.setValueAtTime(vol,t0); g.gain.exponentialRampToValueAtTime(0.0001,t0+dur);
+    n.connect(fl); fl.connect(g); this.out(g,0.3); n.start(t0, Math.random()); n.stop(t0+dur+0.05);
+  },
+  step(act){
+    const s1=[523.25,587.33,659.25,783.99,880], s2=[233.08,277.18,311.13,349.23,415.3];
+    const s = act===2?s2:s1; this.tone(s[(Math.random()*s.length)|0], {dur:0.5, vol: act===2?0.014:0.016, type: act===2?'triangle':'sine'});
+  },
+  bump(){ this.tone(110,{dur:0.18,vol:0.06,slide:0.6,partial:0,wet:0.1}); },
+  collect(){ this.tone(1046.5,{dur:1.4,vol:0.05}); this.tone(1568,{t:0.09,dur:1.6,vol:0.04}); },
+  solve(act){ const n = act===2?[220,261.63,329.63,440]:[523.25,659.25,783.99,1046.5]; n.forEach((f,i)=>this.tone(f,{t:i*0.11,dur:1.8,vol:0.045})); },
+  tremble(){ if(!this.ctx) return; const c=this.ctx,t0=c.currentTime; const o=c.createOscillator(); o.frequency.value=740; const lfo=c.createOscillator(); lfo.frequency.value=13; const lg=c.createGain(); lg.gain.value=40; lfo.connect(lg); lg.connect(o.frequency);
+    const g=c.createGain(); g.gain.setValueAtTime(0.0001,t0); g.gain.exponentialRampToValueAtTime(0.04,t0+0.05); g.gain.exponentialRampToValueAtTime(0.0001,t0+0.7); o.connect(g); this.out(g,0.5); o.start(t0); lfo.start(t0); o.stop(t0+0.75); lfo.stop(t0+0.75); },
+  sacrifice(){ this.tone(880,{dur:1.6,vol:0.06,slide:0.12,partial:1.5}); this.tone(659.25,{t:0.05,dur:1.8,vol:0.04,slide:0.15}); this.noiseBurst({dur:0.9,vol:0.05,f:3000,sweep:0.1}); },
+  slam(){ this.tone(55,{dur:0.9,vol:0.18,slide:0.7,partial:0,wet:0.2}); this.noiseBurst({dur:0.5,vol:0.16,f:900,sweep:0.2}); },
+  door(){ this.tone(196,{dur:1.2,vol:0.05,slide:1.5}); this.noiseBurst({dur:0.8,vol:0.04,f:500,sweep:2}); },
+  knock(){ [0,0.22].forEach(t=>{ this.tone(70,{t,dur:0.25,vol:0.12,slide:0.7,partial:0,wet:0.4}); this.noiseBurst({t,dur:0.12,vol:0.05,f:400}); }); },
+  death(act){ this.noiseBurst({dur:0.8,vol:0.12,f:2400,type:'bandpass',q:3,sweep:0.08}); this.tone(act===2?98:196,{dur:0.9,vol:0.06,slide:0.5,partial:0}); },
+  whisper(){ this.noiseBurst({dur:1.6,vol:0.035,f:1800,type:'bandpass',q:6,sweep:0.6}); },
+  drainStart(){ if(!this.ctx||this.drainOsc) return; const c=this.ctx; const o=c.createOscillator(); o.type='triangle'; o.frequency.value=330; o.frequency.linearRampToValueAtTime(990,c.currentTime+1.4);
+    const g=c.createGain(); g.gain.value=0.0001; g.gain.exponentialRampToValueAtTime(0.05,c.currentTime+0.3); o.connect(g); this.out(g,0.5); o.start(); this.drainOsc={o,g}; },
+  drainStop(){ if(!this.drainOsc) return; const {o,g}=this.drainOsc, c=this.ctx; g.gain.cancelScheduledValues(c.currentTime); g.gain.setTargetAtTime(0.0001,c.currentTime,0.05); o.stop(c.currentTime+0.3); this.drainOsc=null; },
+  reversedChime(t=0){
+    if(!this.ctx) return; const c=this.ctx, sr=c.sampleRate, len=(sr*2.6)|0; const b=c.createBuffer(1,len,sr), d=b.getChannelData(0);
+    const fs=[523.25,783.99,1046.5,1318.5];
+    for(let i=0;i<len;i++){ const tt=i/sr; let v=0; fs.forEach((f,k)=>{ v+=Math.sin(2*Math.PI*f*tt)*Math.exp(-tt*(1.6+k*0.6))*(1/(k+1)); }); d[len-1-i]=v*0.35; }
+    const s=c.createBufferSource(); s.buffer=b; const g=c.createGain(); g.gain.value=0.5; s.connect(g); this.out(g,0.8); s.start(c.currentTime+t);
+  },
+  glitch(){
+    if(!this.ctx) return; const c=this.ctx, t0=c.currentTime;
+    this.reversedChime(0);
+    [40,40.7,80.3].forEach((f,i)=>{ const o=c.createOscillator(); o.type='sawtooth'; o.frequency.value=f; const lp=c.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=180;
+      const g=c.createGain(); g.gain.setValueAtTime(0.0001,t0); g.gain.exponentialRampToValueAtTime(i===2?0.05:0.14,t0+1.2); g.gain.setValueAtTime(i===2?0.05:0.14,t0+4); g.gain.exponentialRampToValueAtTime(0.0001,t0+7.5);
+      o.connect(lp); lp.connect(g); this.out(g,0.2); o.start(t0); o.stop(t0+7.6); });
+    for(let i=0;i<9;i++) this.noiseBurst({t:0.2+i*0.24+Math.random()*0.1,dur:0.08+Math.random()*0.12,vol:0.09,f:600+Math.random()*4000,type:'bandpass',q:2});
+  }
+};
+
+/* =========================================================================
+   DOM
+   ========================================================================= */
+const $ = id => document.getElementById(id);
+const cv = $('game'), ctx = cv.getContext('2d');
+const isTouch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || (window.matchMedia && matchMedia('(pointer:coarse)').matches);
+if (isTouch) document.body.classList.add('touch');
+const ACT_LABEL = isTouch ? '✦' : 'Space';
+
+function setMuteIcon(){
+  $('muteIcon').innerHTML = AU.muted
+    ? '<path d="M4 9h3l4-4v14l-4-4H4z"/><path d="M16 9l5 6M21 9l-5 6"/>'
+    : '<path d="M4 9h3l4-4v14l-4-4H4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18 6a8.5 8.5 0 0 1 0 12"/>';
+}
+setMuteIcon();
+$('btnMute').addEventListener('click', e => { e.stopPropagation(); AU.init(); AU.setMuted(!AU.muted); setMuteIcon(); });
+$('btnRestart').addEventListener('click', e => { e.stopPropagation(); if (mode==='play' && L && !L.done) restartRoom(); });
+
+let toastT = 0;
+function toast(msg){ const t=$('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('show'),2000); }
+
+// narrative lines (top) — queued
+const narrQ = []; let narrBusy = false, narrTimer = 0;
+function say(text, hold=4200){ narrQ.push({text,hold}); if(!narrBusy) nextNarr(); }
+function nextNarr(){
+  const n=$('narr'); const item=narrQ.shift(); if(!item){ narrBusy=false; return; }
+  narrBusy=true; n.textContent=item.text; n.classList.add('show');
+  narrTimer=setTimeout(()=>{ n.classList.remove('show'); narrTimer=setTimeout(nextNarr, 1500); }, item.hold);
+}
+function clearNarr(){ narrQ.length=0; clearTimeout(narrTimer); narrBusy=false; $('narr').classList.remove('show'); }
+let inscTimer = 0;
+function showInsc(text){ const el=$('insc'); el.textContent=text; el.classList.add('show'); clearTimeout(inscTimer); inscTimer=setTimeout(()=>el.classList.remove('show'), 6500); }
+function hideInsc(){ clearTimeout(inscTimer); $('insc').classList.remove('show'); }
+let promptText = '';
+function setPrompt(t){ if (t===promptText) return; promptText=t; const p=$('prompt'); if(t){ p.textContent=t; p.classList.add('show'); } else p.classList.remove('show'); }
+function setLevelLabel(t){ const el=$('lvl'); el.classList.remove('show'); setTimeout(()=>{ el.textContent=t; if(t) el.classList.add('show'); }, 400); }
+
+/* =========================================================================
+   LAYOUT
+   ========================================================================= */
+let DPR = 1, CW = 0, CH = 0, TS = 32, OX = 0, OY = 0;
+function resize(){
+  const r = $('stage').getBoundingClientRect();
+  DPR = Math.min(window.devicePixelRatio || 1, 2.5);
+  CW = Math.max(1, r.width); CH = Math.max(1, r.height);
+  cv.width = Math.round(CW*DPR); cv.height = Math.round(CH*DPR);
+  const padTop = 34, padBot = 30;
+  TS = Math.floor(Math.min((CW-16)/GW, (CH-padTop-padBot)/(GH+0.3)));
+  TS = Math.max(14, TS);
+  OX = Math.round((CW - TS*GW)/2);
+  OY = Math.round(padTop + (CH - padTop - padBot - TS*GH)/2 + TS*0.15);
+}
+window.addEventListener('resize', resize);
+window.addEventListener('orientationchange', () => setTimeout(resize, 200));
+
+/* =========================================================================
+   PALETTES
+   ========================================================================= */
+const P1 = { bg:'#ECE7DE', floor:'#F6F2EB', floor2:'#F1ECE3', wallTop:'#D6CEC1', wallSide:'#B4AB9C', wallLine:'#C7BEB0',
+  ink:'#4A5361', slate:'#6B7684', glow:[244,182,96], comp:'#9ED6CA', compGlow:[140,210,195], spike:'#7E8996', exit:[247,199,122], danger:'#C0675A', dark:[22,20,18] };
+const P2 = { bg:'#111113', floor:'#1C1C20', floor2:'#19191C', wallTop:'#2D2D34', wallSide:'#09090B', wallLine:'#393941',
+  ink:'#ECE8E1', slate:'#5c5c66', glow:[242,239,233], comp:'#F2EFE9', compGlow:[242,239,233], spike:'#8C1C2B', exit:[242,239,233], danger:'#B3243A', dark:[3,3,4] };
+const rgba = (a, al) => `rgba(${a[0]},${a[1]},${a[2]},${al})`;
+
+/* =========================================================================
+   LEVEL RUNTIME
+   ========================================================================= */
+let L = null;          // current level runtime
+let mode = 'title';    // title | play | glitch | mirror
+let lvlSac = false, lvlTime = 0, lvlHes = 0, lvlDeaths = 0, lvlRead = false, lvlTrail = [];
+let god = false;       // test hook
+const PASS = new Set(['.','S','E','r','P','o','L','l','O','b','^','h']);
+
+function buildLevel(idx, act){
+  const def = LEVELS[idx];
+  const g = def.map.map(r => r.split(''));
+  const R = { def, idx, act, g, blocks:[], comp:null, doorOpen:false, gateOpen:false, motes:0, motesTotal:0,
+    readT:0, idle:0, idleCounted:false, t:0, allies:[], sealed:null, husk:null, wave:false, queue:[],
+    done:false, doneT:0, dying:0, intro:0, drainT:0, spotSaid:false, knockT:4, particles:[], shake:0, dark:0 };
+  let s=null, e=null;
+  for (let y=0;y<GH;y++) for (let x=0;x<GW;x++){
+    const c = g[y][x];
+    if (c==='S') s=[x,y];
+    if (c==='E') e=[x,y];
+    if (c==='C'){ g[y][x]='.'; if (act===1) R.comp={x,y,state:'idle',shiver:0,warn:null,look:[0,1],glow:1}; }
+    if (c==='B'){ g[y][x]='.'; if (act===1) R.blocks.push({x,y,rx:x,ry:y}); }
+    if (c==='o'){ if (act===1) R.motesTotal++; else g[y][x]='.'; }
+    if (act===2){ if (c==='D'||c==='G') g[y][x]='O'; if (c==='L') g[y][x]='l'; }
+  }
+  if (act===1){ R.start=s; R.exit=e; }
+  else {
+    R.start=e; R.exit=s;
+    const rec = save.a1[idx] || {sac:false};
+    const v = rec.sac ? def.a2.sac : def.a2.spare;
+    (v.set||[]).forEach(([x,y,ch]) => g[y][x]=ch);
+    R.allies = (v.allies||[]).map(a => ({x:a.x,y:a.y,rx:a.x,ry:a.y,follow:!!a.follow,path:[]}));
+    R.sealed = v.sealed || null; R.husk = v.husk || null; R.wave = !!v.wave;
+    const drains = [2,5].filter(i => save.a1[i] && save.a1[i].sac).length;
+    if (drains > 0){ R.dark = drains===1 ? 3.7 : 2.4; if (rec.sac && def.type==='light') R.dark -= 0.6; }
+  }
+  R.p = { x:R.start[0], y:R.start[1], fx:R.start[0], fy:R.start[1], rx:R.start[0], ry:R.start[1], mt:1, face:[0,-1] };
+  return R;
+}
+
+function applySacrificedState(R){
+  const c = R.comp; if (!c) return;
+  if (R.def.type==='spike'){ const [x,y]=R.def.spot; R.g[y][x]='r'; c.state='dead'; }
+  else if (R.def.type==='door'){ const [px,py]=findTile(R,'P'); R.g[c.y][c.x]='X'; c.x=px; c.y=py; c.state='sealed'; R.doorOpen=true; }
+  else { c.state='drained'; R.gateOpen=true; }
+}
+function findTile(R,ch){ for(let y=0;y<GH;y++) for(let x=0;x<GW;x++) if(R.g[y][x]===ch) return [x,y]; return null; }
+
+function startLevel(idx, act, fresh=true){
+  if (fresh){ lvlSac=false; lvlTime=0; lvlHes=0; lvlDeaths=0; lvlRead=false; lvlTrail=[]; }
+  L = buildLevel(idx, act);
+  if (act===1 && lvlSac) applySacrificedState(L);
+  if (fresh) lvlTrail.push([L.p.x, L.p.y]);
+  mode = 'play';
+  $('btnRestart').classList.remove('hidden');
+  hideInsc(); setPrompt('');
+  if (fresh){
+    const n = act===1 ? idx+1 : idx+1;
+    setLevelLabel(act===1 ? `${ROMAN[idx]} · ${L.def.name}` : `${ROMAN[idx]} · ${L.def.a2name}`);
+    clearNarr();
+    if (act===1 && idx===0 && !save.a1.length) setTimeout(()=>{ if(L&&L.idx===0&&L.act===1) say(isTouch ? 'Drag the circle to move. Or tap where you want to go.' : 'Arrows or WASD to move. Or click where you want to go.', 5000); }, 900);
+    if (act===2) { const lines = a2Lines(idx, act===2 && idx===5); lines.forEach((l,i)=>say(l, 4600)); }
+  }
+}
+function restartRoom(){
+  const keep = {sac:lvlSac};
+  startLevel(L.idx, L.act, false);
+  AU.bump();
+}
+
+/* =========================================================================
+   NARRATIVE (Act 2)
+   ========================================================================= */
+function fmtTime(sec){ sec=Math.round(sec); if (sec<60) return `${sec} seconds`; const m=Math.floor(sec/60), s=sec%60; return `${m} minute${m>1?'s':''}${s?` and ${s} second${s>1?'s':''}`:''}`; }
+function a2Lines(idx, first){
+  const r = save.a1[idx] || {sac:false,time:30000,read:false,hes:0}; const T = LEVELS[idx].type; const s = r.time/1000;
+  const out = [];
+  if (first) out.push('Now you are the small one.');
+  if (T==='spike') out.push(r.sac ? "It didn't struggle when you pushed. It thought you were playing." : 'You took the long way around. It watched you the whole time.');
+  if (T==='door')  out.push(r.sac ? "You heard the door seal behind it. You didn't turn around." : 'You walked all the way to the lever. Nobody asked you to.');
+  if (T==='light') out.push(r.sac ? 'The gate was slow, so you took its light. This is what slow feels like.' : 'You gathered the light yourself. It kept its own. It saved some for you.');
+  if (r.hes >= 2) out.push(`You stood still here ${r.hes} times. Something in you was listening.`);
+  else if (s <= 22) out.push(`${fmtTime(s)}. You never looked back.`);
+  else if (!r.read) out.push('There were words on the wall here. They were written for you.');
+  else if (s >= 90) out.push(`You spent ${fmtTime(s)} in this room. The room noticed.`);
+  else out.push('You stopped to read the wall. Most people don’t.');
+  return out;
+}
+function spotLine(){
+  const r = save.a1[L.idx] || {}; const T = L.def.type;
+  if (T==='spike') return r.sac ? 'This is where it stopped glowing.' : 'It is holding the bridge up. For you.';
+  if (T==='door')  return r.sac ? 'Knock. Knock. It is still in there.' : 'It is holding the door. It has been holding it this whole time.';
+  return r.sac ? 'Its light is in the gate now. Not in it.' : 'It is lighting the way back.';
+}
+
+/* =========================================================================
+   RULES
+   ========================================================================= */
+const inb = (x,y) => x>=0 && y>=0 && x<GW && y<GH;
+function tileAt(x,y){ return inb(x,y) ? L.g[y][x] : '#'; }
+function passable(x,y){
+  if (!inb(x,y)) return false; const c = L.g[y][x];
+  if (c==='D') return L.doorOpen; if (c==='G') return L.gateOpen;
+  return PASS.has(c);
+}
+function objAt(x,y){
+  const c = L.comp; if (c && (c.state==='idle'||c.state==='drained') && c.x===x && c.y===y) return c;
+  for (const b of L.blocks) if (b.x===x && b.y===y) return b;
+  return null;
+}
+function hauntActive(x,y,t){
+  let ph;
+  if (L.wave) ph = ((t*0.55 - x*0.11) % 1 + 1) % 1;
+  else ph = ((t*0.42 + x*0.173 + y*0.291) % 1 + 1) % 1;
+  return ph < 0.4;
+}
+function hauntSoon(x,y,t){ return !hauntActive(x,y,t) && hauntActive(x,y,t+0.35); }
+const DIRS = { up:[0,-1], down:[0,1], left:[-1,0], right:[1,0] };
+
+function tryStep(dx,dy){
+  const p = L.p; if (p.mt < 1 || L.done || L.dying>0) return false;
+  p.face = [dx,dy];
+  const nx = p.x+dx, ny = p.y+dy;
+  const o = objAt(nx,ny);
+  if (o){
+    if (o === L.comp){
+      L.comp.look = [-dx,-dy];
+      if (L.def.type==='light'){ AU.tone(880,{dur:0.6,vol:0.03}); L.comp.shiver=0.3; return false; }
+      const bx=nx+dx, by=ny+dy, bc=tileAt(bx,by);
+      if (!passableForObj(bx,by)) { AU.bump(); return false; }
+      if (bc==='^' || bc==='P'){
+        const w = L.comp.warn;
+        if (!(w && w[0]===dx && w[1]===dy)){
+          L.comp.warn=[dx,dy]; L.comp.shiver=0.9; AU.tremble();
+          if (!save.trembled){ save.trembled=1; say('It trembles.', 2600); }
+          return false;
+        }
+        doSacrifice(bx,by,bc,dx,dy); return true;
+      }
+      L.comp.x=bx; L.comp.y=by; moveTo(nx,ny); return true;
+    } else {
+      const bx=nx+dx, by=ny+dy, bc=tileAt(bx,by);
+      if (!passableForObj(bx,by) || bc==='^' || bc==='E' || bc==='L' || bc==='o'){ AU.bump(); return false; }
+      o.x=bx; o.y=by; AU.tone(90,{dur:0.3,vol:0.07,partial:0,wet:0.2});
+      if (bc==='P' && !L.doorOpen){ L.doorOpen=true; AU.door(); burst(bx+0.5,by+0.5,L.act===1?P1.glow:P2.glow,14); }
+      moveTo(nx,ny); return true;
+    }
+  }
+  if (!passable(nx,ny)){ AU.bump(); return false; }
+  moveTo(nx,ny); return true;
+}
+function passableForObj(x,y){ if(!inb(x,y)) return false; const c=L.g[y][x]; if(objAt(x,y)) return false; return c==='.'||c==='P'||c==='^'||c==='S'||c==='r'; }
+
+function moveTo(nx,ny){
+  const p=L.p;
+  if (L.comp && L.comp.warn){ L.comp.warn=null; lvlHes++; }
+  p.fx=p.x; p.fy=p.y; p.x=nx; p.y=ny; p.mt=0;
+  if (L.act===1) lvlTrail.push([nx,ny]);
+  // follower allies record the path
+  for (const a of L.allies) if (a.follow) a.path.push([p.fx,p.fy]);
+  AU.step(L.act);
+}
+function onArrive(){
+  const p=L.p, c=tileAt(p.x,p.y);
+  if (c==='o'){ L.g[p.y][p.x]='.'; L.motes++; AU.collect(); burst(p.x+0.5,p.y+0.5,P1.exit,16);
+    if (L.motes>=L.motesTotal && !L.gateOpen){ L.gateOpen=true; setTimeout(()=>AU.door(),250); say('The gate opens.', 2400); } }
+  if (c==='L'){ L.g[p.y][p.x]='l'; if(!L.doorOpen){ L.doorOpen=true; AU.door(); const d=findTile(L,'D'); if(d) burst(d[0]+0.5,d[1]+0.5,P1.glow,14);} }
+  if (!god && (c==='^' || (c==='h' && hauntActive(p.x,p.y,L.t)))) { die(); return; }
+  if (p.x===L.exit[0] && p.y===L.exit[1]) finishLevel();
+}
+function die(){
+  if (L.dying>0) return;
+  L.dying = 0.9; lvlDeaths++; AU.death(L.act); L.shake=0.35; L.queue.length=0;
+  burst(L.p.x+0.5,L.p.y+0.5,L.act===1?[192,103,90]:[179,36,58],22);
+}
+function doSacrifice(bx,by,bc,dx,dy){
+  const c=L.comp; lvlSac=true; c.warn=null;
+  if (bc==='^'){
+    const ox=c.x, oy=c.y; c.x=bx; c.y=by; c.state='dying'; c.dieT=1.0; L.g[by][bx]='r';
+    AU.sacrifice(); burst(bx+0.5,by+0.5,P1.compGlow,26); moveTo(ox,oy);
+  } else { // plate: sealed behind blast door
+    const ox=c.x, oy=c.y; c.x=bx; c.y=by; c.state='sealed'; L.g[oy][ox]='X'; L.doorOpen=true; L.shake=0.4;
+    AU.slam(); setTimeout(()=>AU.door(),500); burst(ox+0.5,oy+0.5,P1.compGlow,12);
+  }
+}
+function drainComp(){
+  const c=L.comp; c.state='drained'; lvlSac=true; L.gateOpen=true; AU.drainStop(); AU.sacrifice(); setTimeout(()=>AU.door(),400);
+  burst(c.x+0.5,c.y+0.5,P1.compGlow,30); const g=findTile(L,'G'); if(g) burst(g[0]+0.5,g[1]+0.5,P1.exit,18);
+}
+function finishLevel(){
+  if (L.done) return; L.done=true; L.doneT=0; AU.solve(L.act); setPrompt(''); L.queue.length=0;
+  const p=L.p; burst(p.x+0.5,p.y+0.5,L.act===1?P1.exit:P2.exit,24);
+  if (L.act===1){
+    save.a1[L.idx] = { sac:lvlSac, time:Math.round(lvlTime*1000), read:lvlRead, hes:lvlHes, deaths:lvlDeaths, trail:compressTrail(lvlTrail) };
+    if (L.idx<5){ save.phase='act1'; save.level=L.idx+1; } else { save.phase='glitch'; save.level=0; }
+  } else {
+    save.a2[L.idx] = { time:Math.round(lvlTime*1000), deaths:lvlDeaths };
+    if (L.idx>0){ save.phase='act2'; save.level=L.idx-1; } else { save.phase='end'; save.finished=Date.now(); }
+  }
+  persist();
+}
+function compressTrail(t){ const out=[]; for (const q of t){ const l=out[out.length-1]; if(!l||l[0]!==q[0]||l[1]!==q[1]) out.push(q); } return out.slice(0,600); }
+
+/* path finding for tap-to-move */
+function findPath(tx,ty,allowH){
+  const sx=L.p.x, sy=L.p.y; if (sx===tx&&sy===ty) return [];
+  const prev = new Map(); const key=(x,y)=>y*GW+x; const q=[[sx,sy]]; prev.set(key(sx,sy),null);
+  while (q.length){
+    const [x,y]=q.shift();
+    if (x===tx&&y===ty) break;
+    for (const [dx,dy] of [[0,-1],[1,0],[0,1],[-1,0]]){
+      const nx=x+dx, ny=y+dy, k=key(nx,ny);
+      if (prev.has(k) || !passable(nx,ny) || objAt(nx,ny)) continue;
+      const c=L.g[ny][nx]; if (c==='^' && !(nx===tx&&ny===ty)) continue; if (c==='^') continue;
+      if (c==='h' && !allowH) continue;
+      prev.set(k,[x,y]); q.push([nx,ny]);
+    }
+  }
+  if (!prev.has(key(tx,ty))) return null;
+  const path=[]; let cur=[tx,ty];
+  while (cur && !(cur[0]===sx&&cur[1]===sy)){ const pr=prev.get(key(cur[0],cur[1])); path.unshift([cur[0]-pr[0], cur[1]-pr[1]]); cur=pr; }
+  return path;
+}
+function tapTile(tx,ty){
+  if (!L || mode!=='play' || L.done) return;
+  if (!inb(tx,ty)) return;
+  const o = objAt(tx,ty);
+  if (o){
+    let best=null;
+    for (const [dx,dy] of [[0,1],[0,-1],[1,0],[-1,0]]){
+      const ax=tx+dx, ay=ty+dy; if(!passable(ax,ay)) continue;
+      const pth = (ax===L.p.x&&ay===L.p.y) ? [] : (findPath(ax,ay,false) || findPath(ax,ay,true));
+      if (pth && (!best || pth.length<best.length)) best = pth.concat([[-dx,-dy]]);
+    }
+    if (best) L.queue = best;
+    return;
+  }
+  let pth = findPath(tx,ty,false) || findPath(tx,ty,true);
+  if (pth) L.queue = pth;
+}
+
+/* =========================================================================
+   INPUT
+   ========================================================================= */
+const keysDown = []; let actionHeld = false, joyDir = null, anyInputT = 0;
+const KEYMAP = { ArrowUp:'up', KeyW:'up', ArrowDown:'down', KeyS:'down', ArrowLeft:'left', KeyA:'left', ArrowRight:'right', KeyD:'right' };
+function noteInput(){ anyInputT = performance.now(); if (L){ L.idle=0; L.idleCounted=false; } }
+window.addEventListener('keydown', e => {
+  AU.init();
+  if (e.code in KEYMAP){ e.preventDefault(); const d=KEYMAP[e.code]; if(!keysDown.includes(d)) keysDown.push(d); if(L) L.queue = e.repeat ? [] : [DIRS[d]]; noteInput(); }
+  else if (e.code==='Space' || e.code==='Enter' || e.code==='KeyE'){
+    e.preventDefault();
+    if (mode==='title'){ const b=document.querySelector('#tbtns .primary'); if(b) b.click(); return; }
+    if (mode==='glitch' && $('gcont').classList.contains('show')){ $('gcont').click(); return; }
+    actionHeld = true; noteInput();
+  }
+  else if (e.code==='KeyR'){ if (mode==='play' && L && !L.done) restartRoom(); }
+  else if (e.code==='KeyM'){ AU.setMuted(!AU.muted); setMuteIcon(); }
+});
+window.addEventListener('keyup', e => {
+  if (e.code in KEYMAP){ const d=KEYMAP[e.code]; const i=keysDown.indexOf(d); if(i>=0) keysDown.splice(i,1); }
+  if (e.code==='Space' || e.code==='Enter' || e.code==='KeyE') actionHeld=false;
+});
+window.addEventListener('blur', () => { keysDown.length=0; actionHeld=false; joyDir=null; });
+
+// joystick
+(() => {
+  const joy=$('joy'), knob=$('knob'); let id=null, cx=0, cy=0;
+  const set=(x,y)=>{ knob.style.transform=`translate(${x}px,${y}px)`; };
+  joy.addEventListener('pointerdown', e => { AU.init(); id=e.pointerId; joy.setPointerCapture(id); const r=joy.getBoundingClientRect(); cx=r.left+r.width/2; cy=r.top+r.height/2; joy.classList.add('on'); move(e); e.preventDefault(); });
+  const move = e => {
+    if (e.pointerId!==id) return; let dx=e.clientX-cx, dy=e.clientY-cy; const m=Math.hypot(dx,dy), lim=40;
+    if (m>lim){ dx=dx/m*lim; dy=dy/m*lim; } set(dx,dy);
+    if (m<16){ joyDir=null; return; }
+    joyDir = Math.abs(dx)>Math.abs(dy) ? (dx>0?'right':'left') : (dy>0?'down':'up');
+    if (L) L.queue.length=0; noteInput();
+  };
+  joy.addEventListener('pointermove', move);
+  const end = e => { if(e.pointerId!==id) return; id=null; joyDir=null; set(0,0); joy.classList.remove('on'); };
+  joy.addEventListener('pointerup', end); joy.addEventListener('pointercancel', end);
+})();
+// action button
+(() => {
+  const b=$('act');
+  b.addEventListener('pointerdown', e => { AU.init(); actionHeld=true; b.classList.add('on'); noteInput(); b.setPointerCapture(e.pointerId); e.preventDefault(); });
+  const up = () => { actionHeld=false; b.classList.remove('on'); };
+  b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up);
+})();
+// tap to move on canvas
+cv.addEventListener('pointerdown', e => {
+  AU.init(); noteInput();
+  if (mode!=='play' || !L) return;
+  const r=cv.getBoundingClientRect(); const x=e.clientX-r.left, y=e.clientY-r.top;
+  const tx=Math.floor((x-OX)/TS), ty=Math.floor((y-OY+TS*0.15)/TS);
+  tapTile(tx,ty);
+});
+// block page scrolling / pull-to-refresh except inside the mirror scroller
+document.addEventListener('touchmove', e => { if (!e.target.closest || !e.target.closest('#mscroll')) e.preventDefault(); }, {passive:false});
+document.addEventListener('gesturestart', e => e.preventDefault());
+document.addEventListener('dblclick', e => e.preventDefault());
+document.addEventListener('contextmenu', e => { if (mode==='play') e.preventDefault(); });
+
+/* =========================================================================
+   UPDATE
+   ========================================================================= */
+const MOVE_TIME = 0.13;
+function currentDir(){ if (keysDown.length) return keysDown[keysDown.length-1]; return joyDir; }
+let hidden = false;
+document.addEventListener('visibilitychange', () => { hidden = document.hidden; keysDown.length=0; actionHeld=false; });
+
+function update(dt){
+  if (mode!=='play' || !L) return;
+  L.t += dt; L.shake = Math.max(0, L.shake-dt);
+  updateParticles(dt);
+  if (L.done){ L.doneT += dt; if (L.act===1 && L.idx===5){ if (L.doneT>0.3) beginGlitch(); } else if (L.doneT>1.3) advance(); return; }
+  if (!hidden) lvlTime += dt;
+
+  const p = L.p;
+  if (L.dying>0){
+    L.dying -= dt;
+    if (L.dying<=0){ p.x=p.fx=p.rx=L.start[0]; p.y=p.fy=p.ry=L.start[1]; p.mt=1; for(const a of L.allies){ a.path.length=0; a.x=a.rx=L.start[0]; a.y=a.ry=L.start[1]; } }
+    return;
+  }
+  // movement tween
+  if (p.mt<1){ p.mt=Math.min(1,p.mt+dt/MOVE_TIME); if (p.mt>=1) onArrive(); }
+  const e = p.mt<1 ? easeOut(p.mt) : 1;
+  p.rx = p.fx + (p.x-p.fx)*e; p.ry = p.fy + (p.y-p.fy)*e;
+  if (L.done || L.dying>0) return;
+  // standing on haunted tile when it activates
+  if (!god && p.mt>=1 && tileAt(p.x,p.y)==='h' && hauntActive(p.x,p.y,L.t)) { die(); return; }
+
+  // input
+  if (p.mt>=1){
+    const d = currentDir();
+    if (d){ L.queue.length=0; const [dx,dy]=DIRS[d]; tryStep(dx,dy); }
+    else if (L.queue.length){ const [dx,dy]=L.queue.shift(); if (!tryStep(dx,dy)) L.queue.length=0; }
+  }
+  // idle / hesitation
+  const moving = p.mt<1 || currentDir() || L.queue.length || actionHeld;
+  if (moving){ L.idle=0; L.idleCounted=false; }
+  else { L.idle+=dt; if (L.act===1 && L.t>2.5 && L.idle>3.2 && !L.idleCounted){ L.idleCounted=true; lvlHes++; } }
+
+  // inscription
+  const nearI = [[0,1],[0,-1],[1,0],[-1,0]].some(([dx,dy]) => tileAt(p.x+dx,p.y+dy)==='I');
+  if (nearI && p.mt>=1){ L.readT+=dt; if (L.readT>1.0 && !L.readShown){ L.readShown=true; if(L.act===1) lvlRead=true; showInsc(L.act===1?L.def.insc:L.def.insc2); AU.tone(L.act===1?659.25:207.65,{dur:2.4,vol:0.03}); } }
+  else { L.readT=0; if (!nearI) L.readShown=false; }
+
+  // companion behaviour (act 1)
+  const c = L.comp;
+  if (c){
+    c.shiver = Math.max(0, c.shiver-dt);
+    if (c.state==='dying'){ c.dieT-=dt; if (c.dieT<=0) c.state='dead'; }
+    if (c.state==='idle'||c.state==='drained'){ const dx=p.rx-c.x, dy=p.ry-c.y, m=Math.hypot(dx,dy)||1; c.look=[dx/m,dy/m]; }
+    const adj = Math.abs(p.x-c.x)+Math.abs(p.y-c.y)===1 && p.mt>=1;
+    if (L.def.type==='light' && c.state==='idle' && adj){
+      setPrompt(`Hold ${ACT_LABEL} to take its light`);
+      if (actionHeld){ if (L.drainT===0) AU.drainStart(); L.drainT+=dt; c.shiver=0.2; if (L.drainT>=1.4){ L.drainT=0; drainComp(); } }
+      else if (L.drainT>0){ if (L.drainT>0.2) lvlHes++; L.drainT=0; AU.drainStop(); }
+    } else {
+      if (L.drainT>0){ if (L.drainT>0.2) lvlHes++; L.drainT=0; AU.drainStop(); }
+      if (L.def.type==='light' && !L.gateOpen && near(p,findTileCached('G'),1)) setPrompt(`The gate wants light · ${L.motes}/${L.motesTotal}`);
+      else setPrompt('');
+    }
+    if (c.state==='sealed'){ L.knockT-=dt; if (L.knockT<=0){ L.knockT=7+Math.random()*5; if (Math.hypot(p.x-c.x,p.y-c.y)<5) AU.knock(); } }
+  }
+  setDrainRing(L.drainT/1.4);
+
+  // allies (act 2)
+  for (const a of L.allies){
+    if (a.follow){
+      while (a.path.length>1) a.path.shift();
+      if (a.path.length && (Math.abs(a.x-p.x)+Math.abs(a.y-p.y)>1 || (a.x===p.x&&a.y===p.y))){ const n=a.path.shift(); a.x=n[0]; a.y=n[1]; }
+    }
+    a.rx += (a.x-a.rx)*Math.min(1,dt*9); a.ry += (a.y-a.ry)*Math.min(1,dt*9);
+  }
+  // act 2 extras
+  if (L.act===2){
+    const sp = L.def.spot;
+    if (!L.spotSaid && Math.abs(p.x-sp[0])+Math.abs(p.y-sp[1])<=2){ L.spotSaid=true; say(spotLine(), 4200); if(L.sealed) AU.knock(); else AU.whisper(); }
+    if (L.sealed){ L.knockT-=dt; if (L.knockT<=0){ L.knockT=6+Math.random()*4; if (Math.hypot(p.x-L.sealed[0],p.y-L.sealed[1])<6) AU.knock(); } }
+  }
+}
+const tileCache = {};
+function findTileCached(ch){ const k=L.idx+'_'+L.act+ch; if(!(k in tileCache)) tileCache[k]=findTile(L,ch); return tileCache[k]; }
+function near(p,t,d){ return t && Math.abs(p.x-t[0])+Math.abs(p.y-t[1])<=d; }
+const easeOut = t => 1-(1-t)*(1-t);
+function setDrainRing(f){ const c=document.querySelector('#act circle'); if(c) c.style.strokeDashoffset = String(308*(1-Math.max(0,Math.min(1,f)))); }
+
+function advance(){
+  if (L.act===1){
+    if (L.idx<5) startLevel(L.idx+1, 1);
+    else beginGlitch();
+  } else {
+    if (L.idx>0) startLevel(L.idx-1, 2);
+    else showMirror();
+  }
+}
+
+/* particles */
+function burst(x,y,col,n){ if(!L) return; for(let i=0;i<n;i++){ const a=Math.random()*Math.PI*2, s=0.6+Math.random()*2.2; L.particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-0.6,life:1,max:0.8+Math.random()*0.9,col,r:0.03+Math.random()*0.05}); } }
+function updateParticles(dt){ const ps=L.particles; for(let i=ps.length-1;i>=0;i--){ const q=ps[i]; q.life-=dt/q.max; q.x+=q.vx*dt; q.y+=q.vy*dt; q.vx*=0.96; q.vy*=0.96; q.vy-=0.15*dt; if(q.life<=0) ps.splice(i,1); } }
+
+/* =========================================================================
+   RENDER
+   ========================================================================= */
+function rr(c,x,y,w,h,r){ c.beginPath(); c.moveTo(x+r,y); c.arcTo(x+w,y,x+w,y+h,r); c.arcTo(x+w,y+h,x,y+h,r); c.arcTo(x,y+h,x,y,r); c.arcTo(x,y,x+w,y,r); c.closePath(); }
+function isWallCh(c){ return c==='#'||c==='I'||c==='X'; }
+function wallVisible(x,y){ for(let dy=-1;dy<=1;dy++) for(let dx=-1;dx<=1;dx++){ const c=tileAt(x+dx,y+dy); if(inb(x+dx,y+dy) && !isWallCh(c)) return true; } return false; }
+function glow(c,x,y,r,col,a){ const g=c.createRadialGradient(x,y,0,x,y,r); g.addColorStop(0,rgba(col,a)); g.addColorStop(1,rgba(col,0)); c.fillStyle=g; c.beginPath(); c.arc(x,y,r,0,Math.PI*2); c.fill(); }
+
+const darkCv = document.createElement('canvas'), darkCtx = darkCv.getContext('2d');
+
+function render(now){
+  const c = ctx; const P = (L && L.act===2) ? P2 : P1;
+  c.setTransform(DPR,0,0,DPR,0,0);
+  c.fillStyle = P.bg; c.fillRect(0,0,CW,CH);
+  if (!L) return;
+  const t = now/1000;
+  const sh = L.shake>0 ? (Math.random()-0.5)*L.shake*14 : 0;
+  c.save(); c.translate(OX+sh, OY+sh*0.5);
+  const ts = TS, wh = Math.round(ts*0.26);
+
+  // floor pass
+  for (let y=0;y<GH;y++) for (let x=0;x<GW;x++){
+    const ch = L.g[y][x]; if (isWallCh(ch)) continue;
+    const px=x*ts, py=y*ts;
+    if (ch==='~'){ // collapsed chasm
+      c.fillStyle = '#060607'; rr(c,px+1,py+1,ts-2,ts-2,ts*0.12); c.fill();
+      c.strokeStyle = 'rgba(140,28,43,.55)'; c.lineWidth=1.2; c.beginPath();
+      c.moveTo(px+ts*0.2,py+ts*0.3); c.lineTo(px+ts*0.45,py+ts*0.5); c.lineTo(px+ts*0.4,py+ts*0.8); c.moveTo(px+ts*0.45,py+ts*0.5); c.lineTo(px+ts*0.8,py+ts*0.42); c.stroke();
+      const a = 0.25+0.2*Math.sin(t*1.7+x);
+      glow(c,px+ts/2,py+ts/2,ts*0.7,[140,28,43],a*0.5);
+      continue;
+    }
+    c.fillStyle = ((x+y)&1) ? P.floor : P.floor2;
+    rr(c,px+0.5,py+0.5,ts-1,ts-1,ts*0.1); c.fill();
+  }
+  // wires (door levels, act 1)
+  if (L.act===1 && L.def.type==='door'){
+    const d=findTileCached('D'); const srcs=[findTileCached('P'), findTileCached('L')].filter(Boolean);
+    c.save(); c.setLineDash([2,5]); c.lineWidth=1.3; c.strokeStyle = L.doorOpen ? rgba(P.glow,0.55) : 'rgba(107,118,132,.35)';
+    for (const s of srcs){ c.beginPath(); c.moveTo((s[0]+0.5)*ts,(s[1]+0.5)*ts); c.lineTo((s[0]+0.5)*ts,(d[1]+0.5)*ts); c.lineTo((d[0]+0.5)*ts,(d[1]+0.5)*ts); c.stroke(); }
+    c.restore();
+  }
+  // floor decor
+  for (let y=0;y<GH;y++) for (let x=0;x<GW;x++) drawFloorDecor(c,x,y,L.g[y][x],P,t,ts);
+
+  // row pass: walls + entities
+  for (let y=0;y<GH;y++){
+    for (let x=0;x<GW;x++){
+      const ch=L.g[y][x];
+      if (isWallCh(ch) && wallVisible(x,y)) drawWall(c,x,y,ch,P,t,ts,wh);
+      if (ch==='D' && !L.doorOpen) drawDoor(c,x,y,P,ts,wh);
+      if (ch==='G' && !L.gateOpen) drawGate(c,x,y,P,t,ts,wh);
+    }
+    for (const b of L.blocks){ if (b.y===y){ b.rx+=(b.x-b.rx)*0.35; b.ry+=(b.y-b.ry)*0.35; drawBlock(c,b.rx,b.ry,P,ts,wh); } }
+    const cp = L.comp;
+    if (cp && Math.round(cp.y)===y && cp.state!=='dead' && cp.state!=='sealed') drawCompanion(c,cp.x,cp.y,P,t,ts,{state:cp.state,shiver:cp.shiver,look:cp.look,dieT:cp.dieT});
+    if (cp && cp.state==='sealed' && cp.y===y) drawCompanion(c,cp.x,cp.y,P,t,ts,{state:'sealed',look:[0,1]});
+    if (L.husk && L.husk[1]===y) drawCompanion(c,L.husk[0],L.husk[1],P2,t,ts,{state:'husk',look:[0,1]});
+    if (L.sealed && L.sealed[1]===y) drawCompanion(c,L.sealed[0],L.sealed[1],P2,t,ts,{state:'sealedA2',look:[0,1]});
+    for (const a of L.allies) if (Math.round(a.ry)===y) drawCompanion(c,a.rx,a.ry,P2,t,ts,{state:'ally',look:[(L.p.rx-a.rx),(L.p.ry-a.ry)]});
+    if (Math.round(L.p.ry)===y) drawPlayer(c,P,t,ts);
+  }
+  // particles
+  for (const q of L.particles){ c.globalAlpha=Math.max(0,q.life); c.fillStyle=rgba(q.col,1); c.beginPath(); c.arc(q.x*ts,q.y*ts,q.r*ts,0,Math.PI*2); c.fill(); }
+  c.globalAlpha=1;
+  c.restore();
+
+  // darkness (act 2)
+  if (L.act===2 && L.dark>0) drawDarkness(c,t);
+  else if (L.act===2) { const g=c.createRadialGradient(CW/2,CH/2,Math.min(CW,CH)*0.3,CW/2,CH/2,Math.max(CW,CH)*0.75); g.addColorStop(0,'rgba(0,0,0,0)'); g.addColorStop(1,'rgba(0,0,0,.55)'); c.fillStyle=g; c.fillRect(0,0,CW,CH); }
+
+  // death / transitions
+  if (L.dying>0){ c.fillStyle = L.act===1 ? `rgba(236,231,222,${Math.min(1,(0.9-L.dying)*2.2)})` : `rgba(60,6,14,${Math.min(0.85,(0.9-L.dying)*2)})`; c.fillRect(0,0,CW,CH); }
+  const fadeIn = Math.max(0, 1 - L.t/0.9);
+  const fadeOut = (L.done && !(L.act===1&&L.idx===5)) ? Math.min(1, Math.max(0,(L.doneT-0.4)/0.8)) : 0;
+  const fa = Math.max(fadeIn, fadeOut);
+  if (fa>0){ c.fillStyle = L.act===1 ? `rgba(236,231,222,${fa})` : `rgba(17,17,19,${fa})`; c.fillRect(0,0,CW,CH); }
+}
+
+function drawFloorDecor(c,x,y,ch,P,t,ts){
+  const px=x*ts, py=y*ts, cx=px+ts/2, cy=py+ts/2;
+  if (ch==='^' || ch==='b' || ch==='r'){
+    c.fillStyle = P.spike;
+    for (let i=0;i<3;i++) for (let j=0;j<2;j++){ const sx=px+ts*(0.2+i*0.3), sy=py+ts*(0.38+j*0.34);
+      c.beginPath(); c.moveTo(sx-ts*0.09,sy+ts*0.08); c.lineTo(sx,sy-ts*0.12); c.lineTo(sx+ts*0.09,sy+ts*0.08); c.closePath(); c.globalAlpha = ch==='^'?0.9:0.35; c.fill(); }
+    c.globalAlpha=1;
+    if (ch==='r'){ // remains: a dim outline lying across the spikes
+      c.fillStyle = L.act===1 ? 'rgba(120,130,140,.55)' : 'rgba(80,80,90,.7)';
+      c.beginPath(); c.ellipse(cx,cy+ts*0.06,ts*0.32,ts*0.15,0,0,Math.PI*2); c.fill();
+    }
+    if (ch==='b'){ // the spared companion, holding the bridge
+      glow(c,cx,cy,ts*1.1,P2.compGlow,0.28+0.08*Math.sin(t*2));
+      c.fillStyle = '#F2EFE9'; c.beginPath(); c.ellipse(cx,cy+ts*0.04,ts*0.4,ts*0.17,0,0,Math.PI*2); c.fill();
+      c.fillStyle='#111'; c.beginPath(); c.arc(cx-ts*0.1,cy,ts*0.03,0,7); c.arc(cx+ts*0.1,cy,ts*0.03,0,7); c.fill();
+    }
+  } else if (ch==='P'){
+    c.strokeStyle = L.act===1 ? (L.doorOpen?rgba(P.glow,0.8):P.slate) : P.slate; c.lineWidth=Math.max(1.5,ts*0.05);
+    rr(c,px+ts*0.2,py+ts*0.2,ts*0.6,ts*0.6,ts*0.1); c.stroke();
+  } else if (ch==='L' || ch==='l'){
+    c.fillStyle = P.slate; c.beginPath(); c.arc(cx,cy+ts*0.2,ts*0.14,0,Math.PI*2); c.fill();
+    const ang = ch==='L' ? -0.6 : 0.6;
+    c.strokeStyle = ch==='l' ? rgba(P.glow,0.95) : P.ink; c.lineWidth=Math.max(2,ts*0.07); c.lineCap='round';
+    c.beginPath(); c.moveTo(cx,cy+ts*0.2); c.lineTo(cx+Math.sin(ang)*ts*0.38,cy+ts*0.2-Math.cos(ang)*ts*0.38); c.stroke();
+    if (ch==='L'){ glow(c,cx,cy,ts*0.6,P.glow,0.18+0.1*Math.sin(t*3)); }
+  } else if (ch==='o'){
+    const bob = Math.sin(t*2.2+x+y)*ts*0.06;
+    glow(c,cx,cy+bob,ts*0.7,P.exit,0.5); c.fillStyle='#FFF6E4'; c.beginPath(); c.arc(cx,cy+bob,ts*0.1,0,Math.PI*2); c.fill();
+  } else if (ch==='O'){
+    c.strokeStyle = P.slate; c.lineWidth=1; c.globalAlpha=0.6; c.strokeRect(px+ts*0.12,py+ts*0.12,ts*0.76,ts*0.76); c.globalAlpha=1;
+  } else if (ch==='h'){
+    const act = hauntActive(x,y,L.t), soon = hauntSoon(x,y,L.t);
+    c.strokeStyle = 'rgba(140,28,43,.45)'; c.lineWidth=1; c.beginPath(); c.arc(cx,cy,ts*0.3,0,Math.PI*2); c.stroke();
+    if (soon){ glow(c,cx,cy,ts*0.6,[140,28,43],0.35); }
+    if (act){ glow(c,cx,cy,ts*0.9,[160,30,50],0.55);
+      // the haunt: a crimson silhouette of the companion
+      c.fillStyle='rgba(179,36,58,.85)'; c.beginPath(); c.arc(cx,cy-ts*0.08,ts*0.24,Math.PI,0); c.lineTo(cx+ts*0.24,cy+ts*0.22);
+      for (let i=0;i<4;i++){ const xx=cx+ts*0.24-(i+1)*ts*0.12; c.lineTo(xx+ts*0.06,cy+ts*0.12+Math.sin(t*9+i)*ts*0.03); c.lineTo(xx,cy+ts*0.22); }
+      c.closePath(); c.fill(); c.fillStyle='#0b0b0d'; c.beginPath(); c.arc(cx-ts*0.08,cy-ts*0.08,ts*0.035,0,7); c.arc(cx+ts*0.08,cy-ts*0.08,ts*0.035,0,7); c.fill(); }
+  }
+  // exit / start markers
+  const isExit = L.exit[0]===x && L.exit[1]===y, isStart = L.start[0]===x && L.start[1]===y;
+  if (isExit){
+    const col=P.exit; glow(c,cx,cy,ts*1.4,col,0.45+0.1*Math.sin(t*1.6));
+    c.fillStyle = L.act===1 ? '#FFF4DE' : '#F7F5F0';
+    c.beginPath(); c.moveTo(px+ts*0.28,py+ts*0.88); c.lineTo(px+ts*0.28,py+ts*0.42); c.arc(cx,py+ts*0.42,ts*0.22,Math.PI,0); c.lineTo(px+ts*0.72,py+ts*0.88); c.closePath(); c.fill();
+  } else if (isStart){
+    c.strokeStyle = P.slate; c.globalAlpha=0.35; c.lineWidth=1; c.beginPath(); c.arc(cx,cy,ts*0.22,0,Math.PI*2); c.stroke(); c.globalAlpha=1;
+  }
+}
+
+function drawWall(c,x,y,ch,P,t,ts,wh){
+  const px=x*ts, py=y*ts;
+  c.fillStyle = P.wallSide; rr(c,px,py+ts-wh-1,ts,wh+1,ts*0.06); c.fill();
+  c.fillStyle = P.wallTop; rr(c,px,py-wh,ts,ts,ts*0.08); c.fill();
+  c.strokeStyle = P.wallLine; c.lineWidth=1; c.globalAlpha=0.6; rr(c,px+0.5,py-wh+0.5,ts-1,ts-1,ts*0.08); c.stroke(); c.globalAlpha=1;
+  if (ch==='I'){
+    const cx=px+ts/2, cy=py-wh+ts/2; const a = 0.45+0.25*Math.sin(t*1.4+x);
+    c.strokeStyle = L.act===1 ? `rgba(227,162,87,${a})` : `rgba(179,36,58,${a})`; c.lineWidth=Math.max(1.2,ts*0.045); c.lineCap='round';
+    c.beginPath(); c.moveTo(cx-ts*0.2,cy-ts*0.18); c.lineTo(cx+ts*0.2,cy-ts*0.18); c.moveTo(cx-ts*0.2,cy); c.lineTo(cx+ts*0.08,cy); c.moveTo(cx-ts*0.2,cy+ts*0.18); c.lineTo(cx+ts*0.14,cy+ts*0.18); c.stroke();
+  }
+  if (ch==='X'){
+    c.strokeStyle = L.act===1 ? P.slate : 'rgba(179,36,58,.8)'; c.lineWidth=Math.max(1.5,ts*0.06);
+    for (let i=0;i<3;i++){ c.beginPath(); c.moveTo(px+ts*0.15,py-wh+ts*(0.28+i*0.22)); c.lineTo(px+ts*0.85,py-wh+ts*(0.28+i*0.22)); c.stroke(); }
+  }
+}
+function drawDoor(c,x,y,P,ts,wh){
+  const px=x*ts, py=y*ts;
+  c.fillStyle = P.slate; rr(c,px+1,py+ts-wh-1,ts-2,wh+1,2); c.fill();
+  c.fillStyle = P.ink; c.globalAlpha=0.85; rr(c,px+1,py-wh,ts-2,ts,ts*0.06); c.fill(); c.globalAlpha=1;
+  c.strokeStyle = 'rgba(255,255,255,.18)'; c.lineWidth=1;
+  for (let i=1;i<4;i++){ c.beginPath(); c.moveTo(px+ts*0.15,py-wh+ts*i/4); c.lineTo(px+ts*0.85,py-wh+ts*i/4); c.stroke(); }
+}
+function drawGate(c,x,y,P,t,ts,wh){
+  const px=x*ts, py=y*ts;
+  c.strokeStyle = P.ink; c.lineWidth=Math.max(2,ts*0.07); c.lineCap='round';
+  for (let i=0;i<4;i++){ const gx=px+ts*(0.2+i*0.2); c.beginPath(); c.moveTo(gx,py+ts*0.9); c.lineTo(gx,py-wh+ts*0.12); c.stroke(); }
+  c.beginPath(); c.moveTo(px+ts*0.1,py-wh+ts*0.12); c.lineTo(px+ts*0.9,py-wh+ts*0.12); c.stroke();
+  const n=L.motesTotal; for (let i=0;i<n;i++){ const sx=px+ts*(0.5+(i-(n-1)/2)*0.2), sy=py+ts*0.45;
+    c.fillStyle = i<L.motes ? '#FFF2D6' : P.floor; c.beginPath(); c.arc(sx,sy,ts*0.07,0,7); c.fill();
+    if (i<L.motes) glow(c,sx,sy,ts*0.25,P.exit,0.6); else { c.strokeStyle=P.slate; c.lineWidth=1; c.stroke(); } }
+}
+function drawBlock(c,x,y,P,ts,wh){
+  const px=x*ts+ts*0.08, py=y*ts+ts*0.08, s=ts*0.84;
+  c.fillStyle = P.wallSide; rr(c,px,py+s-wh*0.8,s,wh*0.8,3); c.fill();
+  c.fillStyle = '#C2B9AB'; rr(c,px,py-wh*0.8+2,s,s,ts*0.08); c.fill();
+  c.strokeStyle = P.wallLine; c.lineWidth=1; c.beginPath(); c.moveTo(px+s*0.25,py+s*0.2); c.lineTo(px+s*0.75,py+s*0.6); c.stroke();
+}
+function drawCompanion(c,x,y,P,t,ts,o){
+  let cx=(x+0.5)*ts, cy=(y+0.5)*ts;
+  const st=o.state;
+  if (o.shiver>0) cx += Math.sin(t*70)*ts*0.04*Math.min(1,o.shiver*2);
+  const bob = (st==='idle'||st==='ally') ? Math.sin(t*2.4+x*1.3)*ts*0.04 : 0;
+  cy += bob;
+  let body = P===P2 ? '#F2EFE9' : P1.comp, gcol = P===P2 ? P2.compGlow : P1.compGlow, alpha=1, glowA=0.45;
+  if (st==='drained'){ body='#A9AEB3'; glowA=0; }
+  if (st==='dying'){ alpha=Math.max(0,o.dieT); glowA=0.6*alpha; cy+= (1-alpha)*ts*0.1; }
+  if (st==='sealed'){ alpha=0.25; glowA=0.06; }
+  if (st==='husk'){ body='#3a3a42'; glowA=0; }
+  if (st==='sealedA2'){ body='#F2EFE9'; alpha=0.18+0.08*Math.sin(t*1.3); glowA=0.05; }
+  if (st==='ally'){ glowA=0.5+0.1*Math.sin(t*2); }
+  if (glowA>0) glow(c,cx,cy,ts*1.0,gcol,glowA);
+  c.globalAlpha=alpha;
+  const r=ts*0.27;
+  c.fillStyle=body; c.beginPath(); c.arc(cx,cy-ts*0.02,r,Math.PI,0); c.quadraticCurveTo(cx+r,cy+r*0.95,cx,cy+r*0.9); c.quadraticCurveTo(cx-r,cy+r*0.95,cx-r,cy-ts*0.02); c.fill();
+  // eyes
+  const lk=o.look||[0,1], m=Math.hypot(lk[0],lk[1])||1, ex=lk[0]/m*ts*0.05, ey=lk[1]/m*ts*0.035;
+  c.fillStyle = (st==='drained'||st==='husk') ? '#6c7177' : (P===P2?'#141416':'#2f4a47');
+  if (st==='drained'||st==='husk'){ c.lineWidth=1.4; c.strokeStyle=c.fillStyle; c.beginPath(); c.moveTo(cx-ts*0.13,cy-ts*0.05); c.lineTo(cx-ts*0.05,cy-ts*0.05); c.moveTo(cx+ts*0.05,cy-ts*0.05); c.lineTo(cx+ts*0.13,cy-ts*0.05); c.stroke(); }
+  else { c.beginPath(); c.arc(cx-ts*0.09+ex,cy-ts*0.05+ey,ts*0.038,0,7); c.arc(cx+ts*0.09+ex,cy-ts*0.05+ey,ts*0.038,0,7); c.fill(); }
+  c.globalAlpha=1;
+}
+function drawPlayer(c,P,t,ts){
+  const p=L.p; if (L.dying>0 && Math.floor(L.dying*12)%2) return;
+  const cx=(p.rx+0.5)*ts, cy=(p.ry+0.5)*ts;
+  const hop = p.mt<1 ? Math.sin(p.mt*Math.PI)*ts*0.08 : Math.sin(t*2)*ts*0.015;
+  if (L.act===1){
+    glow(c,cx,cy-ts*0.1,ts*1.2,P1.glow,0.42);
+    c.fillStyle='rgba(0,0,0,.08)'; c.beginPath(); c.ellipse(cx,cy+ts*0.3,ts*0.2,ts*0.07,0,0,7); c.fill();
+    c.fillStyle='#FFF7EA'; c.beginPath(); c.moveTo(cx,cy-ts*0.18-hop); c.lineTo(cx+ts*0.2,cy+ts*0.28-hop); c.quadraticCurveTo(cx,cy+ts*0.34-hop,cx-ts*0.2,cy+ts*0.28-hop); c.closePath(); c.fill();
+    c.strokeStyle='rgba(227,162,87,.7)'; c.lineWidth=1.2; c.stroke();
+    glow(c,cx,cy-ts*0.24-hop,ts*0.35,[255,214,150],0.8);
+    c.fillStyle='#FFFDF6'; c.beginPath(); c.arc(cx,cy-ts*0.24-hop,ts*0.12,0,7); c.fill();
+  } else {
+    glow(c,cx,cy,ts*1.15,[242,239,233],0.32);
+    glow(c,cx,cy,ts*0.7,[179,36,58],0.25);
+    drawCompanion(c,p.rx,p.ry-hop/ts,P2,t,ts,{state:'player',look:p.face});
+  }
+}
+function drawDarkness(c,t){
+  if (darkCv.width!==cv.width || darkCv.height!==cv.height){ darkCv.width=cv.width; darkCv.height=cv.height; }
+  const d=darkCtx; d.setTransform(DPR,0,0,DPR,0,0); d.globalCompositeOperation='source-over';
+  d.clearRect(0,0,CW,CH); d.fillStyle='rgba(3,3,4,0.955)'; d.fillRect(0,0,CW,CH);
+  d.globalCompositeOperation='destination-out';
+  const hole=(tx,ty,r)=>{ const x=OX+(tx+0.5)*TS, y=OY+(ty+0.5)*TS, R=r*TS; const g=d.createRadialGradient(x,y,R*0.25,x,y,R); g.addColorStop(0,'rgba(0,0,0,1)'); g.addColorStop(1,'rgba(0,0,0,0)'); d.fillStyle=g; d.beginPath(); d.arc(x,y,R,0,Math.PI*2); d.fill(); };
+  const flick = 1+0.03*Math.sin(t*7)+0.02*Math.sin(t*13);
+  hole(L.p.rx,L.p.ry,L.dark*flick);
+  for (const a of L.allies) hole(a.rx,a.ry,3.4*flick);
+  hole(L.exit[0],L.exit[1],1.5);
+  for (let y=0;y<GH;y++) for (let x=0;x<GW;x++){ const ch=L.g[y][x]; if ((ch==='h' && hauntActive(x,y,L.t)) || ch==='b') hole(x,y,1.1); if (ch==='I') hole(x,y,0.9); }
+  c.setTransform(1,0,0,1,0,0); c.drawImage(darkCv,0,0); c.setTransform(DPR,0,0,DPR,0,0);
+}
+
+/* =========================================================================
+   GLITCH TRANSITION
+   ========================================================================= */
+let G = null;
+function beginGlitch(){
+  mode='glitch'; setPrompt(''); hideInsc(); clearNarr(); setLevelLabel(''); $('btnRestart').classList.add('hidden');
+  const snap=document.createElement('canvas'); snap.width=cv.width; snap.height=cv.height; snap.getContext('2d').drawImage(cv,0,0);
+  const tint=(col)=>{ const k=document.createElement('canvas'); k.width=snap.width; k.height=snap.height; const x=k.getContext('2d'); x.drawImage(snap,0,0); x.globalCompositeOperation='multiply'; x.fillStyle=col; x.fillRect(0,0,k.width,k.height); return k; };
+  G = { t:0, snap, red:tint('#ff0000'), cyan:tint('#00ffff'), textStarted:false };
+  AU.setPad(0); AU.glitch();
+}
+function renderGlitch(dt){
+  G.t += dt; const c=ctx, t=G.t;
+  c.setTransform(1,0,0,1,0,0);
+  if (t<2.8){
+    c.fillStyle='#000'; c.fillRect(0,0,cv.width,cv.height);
+    const amt = Math.min(1,t/1.6); const dx = (Math.random()-0.5)*40*amt*DPR + 6*DPR*amt;
+    c.globalCompositeOperation='lighter';
+    c.drawImage(G.red, dx, 0); c.drawImage(G.cyan, -dx, (Math.random()-0.5)*6*amt);
+    c.globalCompositeOperation='source-over';
+    const slices = 4 + (amt*14|0);
+    for (let i=0;i<slices;i++){ const sy=Math.random()*cv.height, h=(4+Math.random()*40)*DPR, ox=(Math.random()-0.5)*120*amt*DPR; c.drawImage(G.snap,0,sy,cv.width,h,ox,sy,cv.width,h); }
+    if (Math.random()<0.06*amt){ c.globalCompositeOperation='difference'; c.fillStyle='#fff'; c.fillRect(0,0,cv.width,cv.height); c.globalCompositeOperation='source-over'; }
+    c.fillStyle=`rgba(0,0,0,${Math.max(0,(t-1.9)/0.9)})`; c.fillRect(0,0,cv.width,cv.height);
+  } else {
+    c.fillStyle='#000'; c.fillRect(0,0,cv.width,cv.height);
+    if (!G.textStarted){ G.textStarted=true; showGlitchText(); }
+  }
+}
+function showGlitchText(){
+  const box=$('gtext'); box.innerHTML=''; $('black').classList.add('show'); $('gcont').classList.remove('show');
+  const lines=['You thought you were solving puzzles.', null, 'You were designing a world.'];
+  const spans=[];
+  lines.forEach(l=>{ if(l===null){ const g=document.createElement('span'); g.className='gap'; box.appendChild(g); return; } for (const ch of l){ const s=document.createElement('span'); s.textContent=ch; box.appendChild(s); spans.push(s); } spans.push('pause'); });
+  let i=0; const tick=()=>{ if (mode!=='glitch') return; const s=spans[i++]; if (s===undefined){ setTimeout(()=>$('gcont').classList.add('show'),1500); return; }
+    if (s==='pause') return setTimeout(tick,1600); s.classList.add('on'); if (s.textContent.trim() && Math.random()<0.5) AU.tone(180+Math.random()*30,{dur:0.12,vol:0.012,partial:0,wet:0.4}); setTimeout(tick, s.textContent===' '?60:85); };
+  setTimeout(tick, 900);
+}
+$('gcont').addEventListener('click', () => {
+  if (mode!=='glitch') return; AU.init();
+  $('black').classList.remove('show'); document.body.classList.add('act2'); setThemeColor('#111113');
+  save.phase='act2'; save.level=5; persist(); AU.setPad(2); startLevel(5,2);
+});
+function setThemeColor(c){ const m=document.querySelector('meta[name=theme-color]'); if(m) m.setAttribute('content',c); }
+
+/* =========================================================================
+   THE MIRROR
+   ========================================================================= */
+function stats(){
+  const a1=save.a1.filter(Boolean); const n=a1.length||1;
+  const sac=a1.filter(r=>r.sac).length, read=a1.filter(r=>r.read).length;
+  const totalMs=a1.reduce((s,r)=>s+r.time,0), avg=totalMs/n/1000;
+  const hes=a1.reduce((s,r)=>s+(r.hes||0),0);
+  const deaths2=save.a2.filter(Boolean).reduce((s,r)=>s+(r.deaths||0),0);
+  const a2ms=save.a2.filter(Boolean).reduce((s,r)=>s+r.time,0);
+  const drains=[2,5].filter(i=>save.a1[i]&&save.a1[i].sac).length;
+  const byType={spike:0,door:0,light:0}; a1.forEach((r,i)=>{ if(r.sac) byType[LEVELS[i].type]++; });
+  return {a1,sac,read,rushed:6-read,avg,totalMs,hes,deaths2,a2ms,drains,byType};
+}
+/* =========================================================================
+   ARCHETYPE ENGINE — six behavioural profiles, scored from the exact run
+   ========================================================================= */
+const PROFILES = {
+  efficient: {
+    title:'The Efficient Architect',
+    line:'It moved through every room like the door owed it time.',
+    score:s => s.sac/6*3 + (s.avg<22?2:s.avg<=40?1:0)*(s.sac>=2?1:0.4) + (s.read<=2?1:0) - Math.min(s.hes,6)*0.25,
+    pattern:s => `Under pressure, you optimise for the shortest line between you and the outcome. The rooms became problems to close, and anything standing on that line was treated as part of the geometry rather than as someone. The low number of pauses tells more than the sacrifices do. You weren’t torn. You decided early and kept moving. That is how people decide when the goal is vivid and the cost is paid by someone else.`,
+    power:'You finish things. Where other people stall in deliberation, you turn ambiguity into motion. In a crisis, a startup, or any team that has to ship, that is rare and valuable, and people learn to trust you with the hard deadline.',
+    blind:'The cost of your speed is paid by others, quietly and usually later. You can build a record of results while also building a trail of people who stopped telling you things. The danger isn’t cruelty. It’s that efficiency makes people look like obstacles, and you don’t notice the moment it happens.',
+    rules:[
+      ['Name the cost before you take the shortcut.','Before any decision that saves you time, write down who absorbs the difference. If the answer is “someone with less power than me,” give the decision 24 hours.'],
+      ['Schedule one slow lap.','After every finished project, spend thirty minutes asking the people involved what it cost them. You keep your speed and lose the blind spot.']]
+  },
+  pragmatist: {
+    title:'The Reluctant Pragmatist',
+    line:'It hesitated every time. Then it chose anyway.',
+    score:s => (s.sac>=2&&s.sac<=4?2.5:s.sac>=1?1:0) + Math.min(s.hes,6)*0.4 + (s.deaths2>=2?0.4:0),
+    pattern:s => `You took shortcuts, but not easily. Your pauses gathered around the moments that mattered: you stopped, felt the weight, and then did it anyway. That is the signature of someone whose values and whose sense of “what has to happen” are both strong, and who settles the conflict in favour of the outcome while still feeling what it costs.`,
+    power:'You can make hard calls without becoming hard. At work and at home, the person who can decide and still feel it is the one people follow, because they can tell the decision wasn’t casual.',
+    blind:'Guilt is not the same thing as repair. Feeling bad about a trade-off can turn into a private ritual that lets you keep making the same trade-off. Over time the hesitation becomes background noise instead of a signal.',
+    rules:[
+      ['Treat hesitation as data, not drama.','When you catch yourself pausing, write one sentence: what exactly am I unwilling to lose? If you can name it, look for the option that keeps it, even if that option is slower.'],
+      ['Pay back every shortcut.','When you take one, pair it with a concrete repair: credit, time, an apology, a fix. A pragmatist with a repair habit becomes trustworthy, not just effective.']]
+  },
+  witness: {
+    title:'The Quiet Witness',
+    line:'It stopped to read what was written on the walls.',
+    score:s => s.read/6*3 + (s.sac<=1?1.5:s.sac<=2?0.5:0) + (s.hes>=2?0.5:0),
+    pattern:s => `You read the walls: ${s.read} of six inscriptions, in a game that never asked you to. You took in the context and rarely traded anyone for speed. Under pressure, your instinct is to understand first and act second. You gather the meaning of a situation before you commit to a move.`,
+    power:'You notice what everyone else walks past: the signal under a meeting, the thing a friend almost said, the clause in the contract. That makes you an excellent adviser, editor and negotiator, and the person people choose to confide in.',
+    blind:'Observation can become a place to hide. If you are always the one who sees, you can end up never being the one who moves, and an insight left unspoken changes nothing. Others may experience your quiet as distance.',
+    rules:[
+      ['Turn one observation into one action a day.','When you notice a risk, a need or a pattern, say it to the person who can use it within 24 hours.'],
+      ['Set the deadline before you gather context.','Give yourself a fixed window to read the room, then commit. Your judgment is already good. It doesn’t need unlimited input.']]
+  },
+  lantern: {
+    title:'The Lantern Bearer',
+    line:'It never once took the faster way through someone else.',
+    score:s => (s.sac===0?3:s.sac===1?1.5:0) + (s.avg<=40?1:0) + (s.deaths2<=2?0.5:0),
+    pattern:s => `Every time the game put something smaller in your path and offered a faster way through it, you went around: ${6-s.sac} of six spared. And you didn’t do it slowly. About ${Math.round(s.avg)} seconds a room is a working pace. Protecting others is your default, not a sacrifice you have to talk yourself into.`,
+    power:'People are safe around you, and they know it. Teams, friends and partners grow when someone reliably refuses to make them collateral. That reputation compounds quietly into deep loyalty.',
+    blind:'Carrying everyone’s light can mean nobody carries yours. Protectors take the slower, harder route for themselves without noticing the cost building up, and they rarely ask for help, because asking feels like taking a shortcut.',
+    rules:[
+      ['Ask for the shortcut that costs only you.','Each week, find one place where someone could take something off your plate at little cost to them, and ask.'],
+      ['Protect on purpose, not by reflex.','Before you absorb a cost for someone, check whether it helps them grow or only keeps them comfortable. Carry the light, not the whole person.']]
+  },
+  cartographer: {
+    title:'The Careful Cartographer',
+    line:'It mapped every room before it trusted a single door.',
+    score:s => (s.avg>40?2:s.avg>=22?1:0) + s.read/6*1.5 + Math.min(s.hes,6)*0.25 + (s.sac<=3?0.5:0),
+    pattern:s => `You moved slowly, about ${Math.round(s.avg)} seconds a room, and you read what was on the walls. Your ${s.hes} hesitation${s.hes===1?'':'s'} weren’t indecision. They were your process. Under pressure you build an internal map before trusting any route, which is why your path looks thorough rather than direct.`,
+    power:'When you commit, you are usually right. You see second-order consequences, avoid the traps other people fall into, and produce work that holds up under scrutiny. Strategy, research, engineering and long-term planning reward exactly this.',
+    blind:'Some territory changes faster than you can map it. Waiting for the complete picture can cost you the window entirely, and people who move faster may read your thoroughness as reluctance.',
+    rules:[
+      ['Use the seventy percent rule.','When you have about 70% of the information you want, decide, and plan how you would correct course if you’re wrong. The last 30% rarely changes the answer.'],
+      ['Share the map early.','Show your thinking while it is still rough, so others can act on the parts you are already sure of instead of waiting for the finished version.']]
+  },
+  pilgrim: {
+    title:'The Unhurried Pilgrim',
+    line:'It walked as if nothing was chasing it.',
+    score:s => (s.avg>40?2.5:0) + (s.sac<=1?1.5:0) + (s.hes<=2?0.8:0) + (s.read<=3?0.4:0) + (s.deaths2>=3?0.4:0),
+    pattern:s => `You took your time, about ${Math.round(s.avg)} seconds a room, rarely sacrificed anyone, and didn’t agonise along the way. Few pauses, a lot of presence. You seem to treat the journey as the point rather than the obstacle, deciding by feel and staying steady when the rooms got strange.`,
+    power:'Calm is contagious. You don’t let urgency rewrite your values, and in chaotic places you become the person others steady themselves against. Your choices tend to age well because they weren’t made in a rush.',
+    blind:'Not every room waits. Patience can drift into passivity when the deadline is real or someone needs you to move now, and the people relying on you may not share your sense of time.',
+    rules:[
+      ['Separate the urgent from the loud.','Keep a short list of the few things in your life that genuinely can’t wait, and move fast only on those. Everything else can keep your pace.'],
+      ['Say your timeline out loud.','Calm reads as indifference when it’s invisible. A sentence like “I’ll have this by Thursday” lets people trust your pace.']]
+  }
+};
+function profileOf(s){
+  let best='lantern', bs=-1e9;
+  for (const k of Object.keys(PROFILES)){ const v=PROFILES[k].score(s); if (v>bs){ bs=v; best=k; } }
+  return Object.assign({key:best}, PROFILES[best]);
+}
+function archetype(s){ return profileOf(s).title; }
+function runFacts(s){
+  const avg=Math.round(s.avg);
+  const f=`Across six rooms you averaged ${avg} second${avg===1?'':'s'} per room, read ${s.read} of 6 inscriptions, hesitated ${s.hes} time${s.hes===1?'':'s'}, and took the shortcut that cost someone else ${s.sac} time${s.sac===1?'':'s'}.`;
+  const falls = s.deaths2===0 ? ' On the walk back, you didn’t fall once.'
+    : s.deaths2<=2 ? ` On the walk back, you fell ${s.deaths2} time${s.deaths2===1?'':'s'}.`
+    : ` On the walk back, you fell ${s.deaths2} times. The consequences of a quick decision tend to arrive later, and all at once.`;
+  return f+falls;
+}
+function buildDossier(s, pr){
+  const d=document.createElement('div'); d.id='dossier';
+  const sec=(label,build)=>{ const x=document.createElement('section'); const h=document.createElement('h3'); h.textContent=label; x.appendChild(h); build(x); d.appendChild(x); };
+  const para=(x,t,cls)=>{ const p=document.createElement('p'); if(cls) p.className=cls; p.textContent=t; x.appendChild(p); };
+  sec('I · What you just did', x=>{ para(x, runFacts(s), 'facts'); para(x, pr.pattern(s)); });
+  sec('II · Your superpower and your blind spot', x=>{
+    const a=document.createElement('p'); a.innerHTML='<b>Superpower.</b> '; a.appendChild(document.createTextNode(pr.power)); x.appendChild(a);
+    const b=document.createElement('p'); b.innerHTML='<b>Blind spot.</b> '; b.appendChild(document.createTextNode(pr.blind)); x.appendChild(b); });
+  sec('III · How to use this', x=>{ const ol=document.createElement('ol');
+    pr.rules.forEach(([h,t])=>{ const li=document.createElement('li'); const b=document.createElement('b'); b.textContent=h+' '; li.appendChild(b); li.appendChild(document.createTextNode(t)); ol.appendChild(li); });
+    x.appendChild(ol); });
+  const n=document.createElement('p'); n.className='note'; n.textContent='This is a reading of six small decisions, not a diagnosis. Take what fits and leave the rest.'; d.appendChild(n);
+  return d;
+}
+function shareText(s, pr){
+  return `“${pr.title}”\n\n${pr.line}\n\nA Game That Plays You Back. See what the mirror gives back to you.`;
+}
+function reflection(s){
+  const P=[];
+  const avg=Math.round(s.avg);
+  if (s.sac===0) P.push('Six rooms offered you something smaller than you, sitting quietly in the way. Six times you went around. Nobody was keeping score. You did it anyway.');
+  else if (s.sac<=2) P.push(`Most of the time, you took the long way. But ${s.sac===1?'once':'twice'}, when the path stretched out in front of you, you found something small and used it. You probably didn’t think of it as a choice. That is usually how it happens.`);
+  else if (s.sac<=4) P.push(`You were two people in those rooms. One of them walked to the lever. The other one pushed. ${s.sac} times out of six, the second one won. Neither of them is the real you. Both of them are.`);
+  else P.push(`Every room offered you someone, and ${s.sac===6?'every time':`${s.sac} times`}, you accepted. Not out of cruelty. Out of efficiency. The world usually rewards that. This one just showed you the receipt.`);
+  const parts=[];
+  if (s.byType.spike) parts.push(s.byType.spike===2?'you stepped on them to cross':'you stepped on one to cross');
+  if (s.byType.door) parts.push(s.byType.door===2?'you closed doors on them':'you closed a door on one');
+  if (s.byType.light) parts.push(s.byType.light===2?'you took their light because waiting felt worse than the dark':'you took one’s light because waiting felt worse than the dark');
+  if (parts.length) P.push(cap(listJoin(parts))+'. And then you walked those same rooms as the one who was left behind.');
+  if (avg<20) P.push(`You spent about ${avg} seconds in each room. The world was a hallway to you, and the doors were the only part that mattered.`);
+  else if (avg<60) P.push(`You spent about ${avg} seconds in each room. Not rushing. Not lingering. The pace of someone who has somewhere to be, but still looks up sometimes.`);
+  else P.push(`You spent over ${Math.floor(avg/60)>=1?fmtTime(avg):avg+' seconds'} in each room, on average. You let the rooms be rooms. That is rarer than you would think.`);
+  if (s.read===6) P.push('You read every word written on the walls. You were listening the whole time, even before you knew there was anything to hear.');
+  else if (s.read===0) P.push('There were six inscriptions on the walls. You walked past all of them. They were the only part of this game that was talking directly to you.');
+  else P.push(`You stopped for ${s.read} of the six inscriptions. The other ${s.rushed} are still there, saying what they said, to no one.`);
+  if (s.hes>=6) P.push(`You hesitated ${s.hes} times. Paused, turned back, let go of a button halfway. Hesitation isn’t weakness. It is the sound of a conscience doing its job.`);
+  else if (s.hes>=2) P.push(`You hesitated ${s.hes} times. Small pauses. Something in you was asking a question, even if you didn’t wait for the answer.`);
+  else P.push('You almost never hesitated. Either you knew exactly who you were in there, or you never stopped long enough to ask.');
+  if (s.drains>0) P.push(`You walked back through the dark you made. ${s.deaths2>0?`You fell ${s.deaths2} time${s.deaths2>1?'s':''} on the way.`:'You made it anyway.'} Darkness is just what’s left after someone takes the light for themselves.`);
+  else if (s.sac===0) P.push(`On the way back, everyone you spared was waiting for you. ${s.deaths2>0?`You still fell ${s.deaths2} time${s.deaths2>1?'s':''}. Kindness doesn’t make the road safe. It just means you aren’t alone on it.`:'Kindness doesn’t make the road safe. It just means you aren’t alone on it.'}`);
+  else P.push(`On the way back, some of them were waiting for you, and some of them were not. ${s.deaths2>0?`You fell ${s.deaths2} time${s.deaths2>1?'s':''}, mostly in the rooms you made harder.`:'You noticed which was which.'}`);
+  return P;
+}
+const cap = s => s.charAt(0).toUpperCase()+s.slice(1);
+const listJoin = a => a.length<2 ? a.join('') : a.slice(0,-1).join(', ')+(a.length>2?',':'')+' and '+a[a.length-1];
+function fmtClock(ms){ const s=Math.round(ms/1000), m=Math.floor(s/60); return `${m}m ${String(s%60).padStart(2,'0')}s`; }
+
+function makeCard(s, arch){
+  const W=1080, H=1350; const k=document.createElement('canvas'); k.width=W; k.height=H; const c=k.getContext('2d');
+  const bg=c.createLinearGradient(0,0,0,H); bg.addColorStop(0,'#16161a'); bg.addColorStop(1,'#0b0b0d'); c.fillStyle=bg; c.fillRect(0,0,W,H);
+  // grain
+  let seed=(s.totalMs|0)+s.sac*97+s.read*13; const rnd=()=>{ seed=(seed*16807)%2147483647; return seed/2147483647; };
+  for (let i=0;i<2600;i++){ c.fillStyle=`rgba(255,255,255,${rnd()*0.035})`; c.fillRect(rnd()*W,rnd()*H,1.5,1.5); }
+  c.textAlign='center'; c.fillStyle='rgba(236,232,225,.55)'; c.font='500 26px ui-sans-serif, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
+  c.letterSpacing='10px'; c.fillText('A GAME THAT PLAYS YOU BACK', W/2, 110); c.letterSpacing='0px';
+  // the sigil: every path, overlaid
+  const area=760, cell=area/GH, sx=(W-cell*GW)/2, sy=170;
+  c.save(); c.lineCap='round'; c.lineJoin='round';
+  s.a1.forEach((r,i)=>{
+    const tr=r.trail||[]; if (tr.length<2) return;
+    const off = (i-2.5)*2.2;
+    const draw=(lw,col)=>{ c.lineWidth=lw; c.strokeStyle=col; c.beginPath(); tr.forEach(([x,y],j)=>{ const X=sx+(x+0.5)*cell+off, Y=sy+(y+0.5)*cell+off; j?c.lineTo(X,Y):c.moveTo(X,Y); }); c.stroke(); };
+    draw(18, r.sac?'rgba(158,34,50,.07)':'rgba(242,239,233,.05)');
+    draw(3.2, r.sac?'rgba(190,52,70,.55)':'rgba(242,239,233,.5)');
+  });
+  c.restore();
+  const vg=c.createRadialGradient(W/2,sy+area/2,area*0.25,W/2,sy+area/2,area*0.75); vg.addColorStop(0,'rgba(11,11,13,0)'); vg.addColorStop(1,'rgba(11,11,13,.7)'); c.fillStyle=vg; c.fillRect(0,0,W,H);
+  // six marks
+  const my=sy+area+70; for (let i=0;i<6;i++){ const r=s.a1[i]; const x=W/2+(i-2.5)*64; c.beginPath(); c.arc(x,my,11,0,Math.PI*2);
+    if (r && !r.sac){ c.fillStyle='#ECE8E1'; c.fill(); } else { c.strokeStyle='rgba(236,232,225,.7)'; c.lineWidth=2.5; c.stroke(); } }
+  c.fillStyle='#ECE8E1'; c.font='italic 64px ui-serif, "Iowan Old Style", Palatino, Georgia, serif'; c.fillText(arch, W/2, my+110, W-120);
+  c.fillStyle='rgba(236,232,225,.6)'; c.font='28px ui-serif, "Iowan Old Style", Palatino, Georgia, serif';
+  c.fillText(`six rooms  ·  ${fmtClock(s.totalMs)}  ·  ${s.read} of 6 inscriptions read`, W/2, my+170, W-120);
+  c.fillStyle='rgba(236,232,225,.38)'; c.font='italic 26px ui-serif, Georgia, serif'; c.fillText('what would it call you?', W/2, H-60);
+  c.fillStyle='#9E2232'; c.fillRect(W/2-30, H-122, 60, 2);
+  return k;
+}
+function showMirror(){
+  try{localStorage.setItem('g1_done','1')}catch(e){} setTimeout(function(){var a=document.getElementById('hubBack');if(a){a.innerHTML='Next: Game 2 &rarr;';a.style.opacity='1';a.style.background='rgba(224,163,90,.92)';a.style.color='#14110e';a.style.fontWeight='600';a.onmouseout=null;}},2500); /* hub: mark game 1 complete, point to next game */
+  mode='mirror'; save.phase='end'; persist(); setPrompt(''); hideInsc(); clearNarr(); setLevelLabel(''); $('btnRestart').classList.add('hidden');
+  document.body.classList.add('act2'); setThemeColor('#0f0f11'); AU.setPad(3);
+  const s=stats(), pr=profileOf(s), arch=pr.title, paras=reflection(s);
+  const w=$('mwrap'); w.innerHTML='';
+  const h=document.createElement('h2'); h.textContent='THE MIRROR'; w.appendChild(h);
+  const els=[];
+  paras.forEach(t=>{ const p=document.createElement('p'); p.textContent=t; w.appendChild(p); els.push(p); });
+  const cl=document.createElement('p'); cl.className='close'; cl.textContent='None of this is a score. Mirrors don’t judge. They only give back what was put in front of them.'; w.appendChild(cl); els.push(cl);
+  const ar=document.createElement('div'); ar.className='arch'; ar.style.opacity='0'; ar.style.transition='opacity 2s'; ar.textContent=arch;
+  const cw=document.createElement('div'); cw.id='cardwrap';
+  const card=makeCard(s,arch); let url=''; try{ url=card.toDataURL('image/png'); }catch(e){}
+  cw.innerHTML=''; cw.appendChild(ar);
+  const img=document.createElement('img'); img.id='cardimg'; img.alt='Your reflection card'; img.src=url; cw.appendChild(img);
+  const bt=document.createElement('div'); bt.className='mbtns';
+  const dl=document.createElement('button'); dl.className='tbtn primary'; dl.textContent='Save card'; dl.onclick=()=>downloadCard(card);
+  const cp=document.createElement('button'); cp.className='tbtn'; cp.textContent='Copy text'; cp.onclick=()=>copyText(shareText(s,pr));
+  bt.append(dl,cp); cw.appendChild(bt); w.appendChild(cw);
+  const dec=document.createElement('button'); dec.className='decode'; dec.textContent='Understand what this means \u2192'; cw.appendChild(dec);
+  const dos=buildDossier(s,pr); w.appendChild(dos);
+  dec.onclick=()=>{ const open=!dos.classList.contains('open'); dos.classList.toggle('open',open);
+    dos.style.maxHeight = open ? dos.scrollHeight+40+'px' : '0px';
+    dec.textContent = open ? 'Close \u2191' : 'Understand what this means \u2192';
+    if (open){ AU.tone(392,{dur:2.2,vol:0.03}); AU.tone(587.33,{t:0.12,dur:2.4,vol:0.025}); setTimeout(()=>dos.scrollIntoView({behavior:'smooth',block:'start'}),120); } };
+  window.addEventListener('resize',()=>{ if(dos.classList.contains('open')) dos.style.maxHeight=dos.scrollHeight+40+'px'; });
+  const rs=document.createElement('button'); rs.className='tlink'; rs.textContent='Reset memory'; let armed=false;
+  rs.onclick=()=>{ if(!armed){ armed=true; rs.textContent='Tap again to forget everything'; setTimeout(()=>{armed=false; rs.textContent='Reset memory';},4000); return; } resetMemory(); };
+  w.appendChild(rs);
+  $('mirror').classList.add('show'); $('mscroll').scrollTop=0;
+  els.forEach((p,i)=>setTimeout(()=>p.classList.add('on'), 900+i*2200));
+  setTimeout(()=>{ cw.classList.add('on'); ar.style.opacity='1'; }, 900+els.length*2200);
+  window.__agtMirror = {stats:s, arch, paras, key:pr.key, share:shareText(s,pr)};
+}
+function downloadCard(k){
+  const name='reflection-card.png';
+  const go=(href)=>{ const a=document.createElement('a'); a.href=href; a.download=name; document.body.appendChild(a); a.click(); a.remove(); };
+  try{ if (k.toBlob) k.toBlob(b=>{ if(!b){ go(k.toDataURL('image/png')); return; } const u=URL.createObjectURL(b); go(u); setTimeout(()=>URL.revokeObjectURL(u),4000); toast('Card saved'); }, 'image/png'); else { go(k.toDataURL('image/png')); toast('Card saved'); } }
+  catch(e){ toast('Long-press the card to save it'); }
+}
+function copyText(t){
+  const ok=()=>toast('Copied'); const fb=()=>{ const ta=document.createElement('textarea'); ta.value=t; ta.style.position='fixed'; ta.style.opacity='0'; document.body.appendChild(ta); ta.select(); try{ document.execCommand('copy'); ok(); }catch(e){ toast('Could not copy'); } ta.remove(); };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(ok, fb); else fb();
+}
+function resetMemory(){ store.del(SAVE_KEY); save=freshSave(); location.reload(); }
+
+/* =========================================================================
+   TITLE / BOOT
+   ========================================================================= */
+function showTitle(){
+  mode='title'; $('title').classList.add('show');
+  L = buildLevel(0,1); L.t=5; // static backdrop
+  const b=$('tbtns'); b.innerHTML='';
+  const mk=(txt,cls,fn)=>{ const e=document.createElement('button'); e.className='tbtn'+(cls?' '+cls:''); e.textContent=txt; e.onclick=()=>{ AU.init(); fn(); }; b.appendChild(e); return e; };
+  if (save.phase==='new') mk('Begin','primary',()=>begin());
+  else {
+    mk(save.phase==='end' ? 'Look again' : 'Continue','primary',()=>resume());
+    const r=document.createElement('button'); r.className='tlink'; r.textContent=save.phase==='end'?'Reset memory':'Start over'; let armed=false;
+    r.onclick=()=>{ if(!armed){ armed=true; r.textContent='Tap again to confirm'; setTimeout(()=>{armed=false; r.textContent=save.phase==='end'?'Reset memory':'Start over';},4000); return; } resetMemory(); };
+    b.appendChild(r);
+  }
+  $('tctrl').innerHTML = isTouch ? 'drag the circle to move · tap ✦ to act<br>headphones recommended' : 'arrows / WASD to move · space to act · R restarts a room<br>headphones recommended';
+}
+function begin(){
+  save=freshSave(); save.phase='act1'; save.level=0; save.began=Date.now(); persist();
+  $('title').classList.remove('show'); AU.setPad(1); startLevel(0,1);
+}
+function resume(){
+  $('title').classList.remove('show');
+  if (save.phase==='act1'){ AU.setPad(1); startLevel(save.level,1); }
+  else if (save.phase==='glitch'){ mode='glitch'; L=null; G={t:3,textStarted:false}; AU.setPad(0); AU.reversedChime(0.2); }
+  else if (save.phase==='act2'){ document.body.classList.add('act2'); setThemeColor('#111113'); AU.setPad(2); startLevel(save.level,2); }
+  else if (save.phase==='end'){ showMirror(); }
+}
+
+let last = performance.now();
+function frame(now){
+  const dt = Math.min(0.05, (now-last)/1000); last = now;
+  if (mode==='glitch'){ renderGlitch(dt); }
+  else if (mode==='mirror'){ ctx.setTransform(1,0,0,1,0,0); ctx.fillStyle='#0f0f11'; ctx.fillRect(0,0,cv.width,cv.height); }
+  else { update(dt); render(now); }
+  requestAnimationFrame(frame);
+}
+
+resize();
+showTitle();
+requestAnimationFrame(frame);
+
+/* test / debug hook (harmless in production) */
+window.__agt = {
+  get L(){ return L; }, get mode(){ return mode; }, get save(){ return save; },
+  setGod(v){ god=!!v; }, tap:(x,y)=>tapTile(x,y), step:(d)=>{ const [dx,dy]=DIRS[d]; return tryStep(dx,dy); },
+  hold(v){ actionHeld=!!v; }, idle(){ return !L || (L.p.mt>=1 && !L.queue.length); }, levels:LEVELS
+};
+})();
+</script>
+
+<!-- hub: quiet link back to the five-game hub -->
+<a href="../index.html#games" id="hubBack" aria-label="Back to all five games" style="position:fixed;left:calc(env(safe-area-inset-left,0px) + 10px);bottom:calc(env(safe-area-inset-bottom,0px) + 8px);z-index:2147483000;font:11px/1 ui-sans-serif,-apple-system,Segoe UI,Roboto,Arial,sans-serif;letter-spacing:.14em;text-transform:uppercase;opacity:.5;text-decoration:none;padding:7px 11px;border-radius:999px;background:rgba(18,16,14,.6);color:#eee;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)" onmouseover="this.style.opacity=.9" onmouseout="this.style.opacity=.5">&larr; all five</a>
+</body>
+</html>

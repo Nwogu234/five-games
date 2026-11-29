@@ -1,0 +1,869 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d0b0a">
+<title>The Last Listener</title>
+<style>
+:root{
+  --bg:#0d0b0a; --surface:#1b1714; --surface2:#141110; --ink:#efe3cf; --muted:#a8977f;
+  --accent:#f2a24a; --needle:#ff6a3d; --lock:#9fd6a4; --line:rgba(242,162,74,.22);
+  --serif:Georgia,"Iowan Old Style","Times New Roman",serif;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,"Courier New",monospace;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:var(--bg);color:var(--ink)}
+body{font-family:var(--serif);font-size:16px;line-height:1.5;position:fixed;inset:0;height:100dvh}
+button{font:inherit;color:inherit;cursor:pointer}
+.glow{position:fixed;inset:0;pointer-events:none;z-index:0}
+#dialGlow{background:radial-gradient(ellipse 80% 45% at 50% 18%,rgba(255,150,70,.16),rgba(255,150,70,.04) 50%,transparent 80%);transition:opacity 1s}
+#grain{opacity:.045;background-image:repeating-linear-gradient(0deg,rgba(255,255,255,.5) 0 1px,transparent 1px 3px);mix-blend-mode:overlay}
+#app{position:relative;z-index:1;height:100%;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.topbar{display:flex;align-items:center;gap:8px;padding:8px 14px;border-bottom:1px solid var(--line);font-family:var(--mono);font-size:12px;letter-spacing:.08em;min-height:54px}
+.brand{color:var(--muted);text-transform:uppercase;font-size:11px;letter-spacing:.2em}
+.spacer{flex:1}
+.counter{color:var(--muted)}
+.counter b{color:var(--accent);font-weight:600}
+.iconbtn{min-width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:transparent;display:inline-flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:12px;padding:0 10px;gap:6px}
+.iconbtn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.iconbtn:focus-visible,.btn:focus-visible,.fine-btn:focus-visible,canvas:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.screen{display:none;flex:1;min-height:0}
+.screen.on{display:flex;flex-direction:column}
+.scroll{overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.wrap{max-width:760px;margin:0 auto;padding:16px;width:100%}
+/* title */
+#scr-title .wrap{min-height:100%;display:flex;flex-direction:column;justify-content:center;max-width:560px;text-align:center;padding:28px 20px}
+.kicker{font-family:var(--mono);font-size:11px;letter-spacing:.22em;color:var(--muted);text-transform:uppercase}
+h1{font-weight:400;font-size:clamp(34px,9vw,56px);line-height:1.05;margin:.3em 0 .2em;letter-spacing:.01em}
+h1 em{display:block;font-size:.42em;color:var(--accent);font-style:italic;margin-top:.35em}
+.lede{color:var(--muted);margin:1em auto 1.6em;max-width:30em}
+.btn{min-height:48px;padding:12px 22px;border-radius:12px;border:1px solid var(--accent);background:transparent;color:var(--accent);font-family:var(--mono);font-size:13px;letter-spacing:.12em;text-transform:uppercase;transition:background .2s,color .2s,opacity .2s}
+.btn:hover:not(:disabled){background:var(--accent);color:var(--bg)}
+.btn.solid{background:var(--accent);color:var(--bg)}
+.btn.ghost{border-color:var(--line);color:var(--muted)}
+.btnrow{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+.fine{font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:22px;letter-spacing:.05em;line-height:1.7}
+/* radio */
+#scr-radio{max-width:820px;width:100%;margin:0 auto}
+.lcdrow{display:flex;align-items:center;gap:12px;padding:12px 16px 6px}
+.lcd{font-family:var(--mono);background:#120d09;border:1px solid var(--line);border-radius:10px;padding:6px 12px;min-width:132px;box-shadow:inset 0 0 18px rgba(255,140,60,.08)}
+.lcd .f{font-size:26px;color:var(--accent);letter-spacing:.04em;line-height:1.1;text-shadow:0 0 10px rgba(242,162,74,.45)}
+.lcd .f small{font-size:11px;color:var(--muted);margin-left:4px;text-shadow:none}
+.lcd .st{font-size:10px;letter-spacing:.18em;color:var(--muted);text-transform:uppercase}
+.lcd .st.locked{color:var(--lock)}
+.meterbox{flex:1;min-width:0}
+.meterlbl{font-family:var(--mono);font-size:10px;letter-spacing:.18em;color:var(--muted);margin-bottom:5px;text-transform:uppercase}
+.meter{display:flex;gap:3px;height:16px}
+.meter i{flex:1;border-radius:2px;background:rgba(242,162,74,.1);transition:background .12s}
+.meter i.on{background:var(--accent);box-shadow:0 0 6px rgba(242,162,74,.5)}
+.meter i.on.hi{background:var(--lock);box-shadow:0 0 6px rgba(159,214,164,.5)}
+.dialbox{position:relative;flex:1 1 auto;min-height:200px;max-height:46dvh;margin:4px 12px 0}
+.dialbox canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:ew-resize;border-radius:14px}
+.finerow{display:flex;align-items:center;gap:10px;padding:8px 16px 4px}
+.fine-btn{min-width:56px;min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--surface);font-family:var(--mono);font-size:15px;color:var(--ink);touch-action:none;user-select:none;-webkit-user-select:none}
+.fine-btn:active{background:#2a221c}
+.hint{flex:1;text-align:center;font-family:var(--mono);font-size:11px;color:var(--muted);letter-spacing:.06em;min-height:2.6em;display:flex;align-items:center;justify-content:center}
+.slots{display:flex;gap:6px;justify-content:center;padding:2px 16px 6px}
+.slots span{font-family:var(--mono);font-size:10px;letter-spacing:.04em;padding:3px 6px;border-radius:6px;border:1px dashed rgba(242,162,74,.22);color:rgba(168,151,127,.55);min-width:44px;text-align:center}
+.slots span.found{border-style:solid;color:var(--muted)}
+.slots span.done{border-style:solid;border-color:var(--accent);color:var(--accent)}
+.transcript{flex:0 0 auto;height:min(31dvh,250px);margin:4px 12px 12px;background:var(--surface2);border:1px solid var(--line);border-radius:14px;padding:12px 14px;overflow-y:auto;overscroll-behavior:contain}
+.thead{display:flex;justify-content:space-between;gap:10px;font-family:var(--mono);font-size:10px;letter-spacing:.18em;color:var(--muted);text-transform:uppercase;margin-bottom:6px}
+.thead b{color:var(--accent);font-weight:600}
+.tline{margin:0 0 .45em;font-size:16px;line-height:1.45;transition:opacity .5s}
+.tline.new{animation:linein .9s ease-out}
+.tline.stage{color:var(--muted);font-style:italic;font-size:15px}
+.tline.ghost{color:var(--muted);font-family:var(--mono);font-size:14px;letter-spacing:.02em}
+.tline.form{font-family:var(--mono);font-size:13.5px;text-transform:uppercase;letter-spacing:.06em}
+.tline .cur{display:inline-block;width:.5em;height:1em;background:var(--accent);vertical-align:-2px;animation:blink 1s steps(2) infinite;opacity:.7}
+.tempty{color:var(--muted);font-style:italic;font-size:15px;margin:0}
+@keyframes linein{from{opacity:0;transform:translateY(4px);filter:blur(2px)}to{opacity:1;transform:none;filter:none}}
+@keyframes blink{50%{opacity:0}}
+.fadeout{position:fixed;inset:0;z-index:30;background:#000;display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity 2.4s ease}
+.fadeout.on{opacity:1;pointer-events:auto}
+.fadeout p{font-family:var(--mono);color:var(--muted);letter-spacing:.24em;font-size:12px;text-transform:uppercase}
+/* log */
+#scr-log .wrap{padding-bottom:40px}
+.head{text-align:center;margin:18px 0 8px}
+h2{font-weight:400;font-size:clamp(28px,7vw,40px);margin:.2em 0}
+.logtable{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:12.5px;margin:12px 0 4px}
+.logtable td{padding:7px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+.logtable td:first-child{color:var(--accent);white-space:nowrap}
+.logtable td:last-child{text-align:right;color:var(--muted);white-space:nowrap}
+.chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:16px 0}
+.chip{font-family:var(--mono);font-size:11.5px;padding:6px 10px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+.chip b{color:var(--ink);font-weight:600}
+.mirror{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin:16px 0}
+.mirror p{margin:.6em 0}
+.archname{font-size:clamp(26px,6.5vw,36px);color:var(--accent);font-style:italic;text-align:center;margin:6px 0 2px}
+.archline{color:var(--muted);text-align:center;font-style:italic;margin:0 0 6px}
+.crack{font-family:var(--mono);font-size:12px;color:var(--muted);letter-spacing:.04em;border-left:2px solid var(--needle);padding:4px 10px;margin-top:14px!important}
+.sectiontitle{font-family:var(--mono);font-size:11px;letter-spacing:.22em;color:var(--muted);text-transform:uppercase;text-align:center;margin:28px 0 10px}
+.sharebox{display:grid;gap:14px;align-items:center}
+@media (min-width:640px){.sharebox{grid-template-columns:240px 1fr}}
+.sharebox img{width:100%;max-width:300px;margin:0 auto;display:block;border-radius:12px;border:1px solid var(--line);box-shadow:0 14px 30px rgba(0,0,0,.5)}
+#dossier{margin-top:10px}
+.dsec{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:12px 0}
+.dsec h3{font-weight:400;font-size:20px;margin:0 0 6px}
+.dsec h3 small{display:block;font-family:var(--mono);font-size:10px;letter-spacing:.22em;color:var(--muted)}
+.dsec ol{padding-left:1.2em;margin:.4em 0}
+.dsec li{margin:.5em 0}
+.nums{font-family:var(--mono);font-size:12.5px;color:var(--muted);line-height:1.7}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translate(-50%,30px);opacity:0;background:#2a221c;color:var(--ink);border:1px solid var(--line);padding:10px 16px;border-radius:10px;font-family:var(--mono);font-size:12px;z-index:40;transition:all .3s;pointer-events:none}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+@media (max-height:640px){.transcript{height:28dvh}.dialbox{min-height:170px}.lcd .f{font-size:22px}}
+@media (prefers-reduced-motion:reduce){.tline.new{animation:none}}
+</style>
+</head>
+<body>
+<div class="glow" id="dialGlow"></div>
+<div class="glow" id="grain"></div>
+<div id="app">
+  <header class="topbar">
+    <span class="brand">The Last Listener</span>
+    <span class="spacer"></span>
+    <span class="counter" id="heardCount" hidden><b id="heardN">0</b>/6 heard</span>
+    <button class="iconbtn" id="muteBtn" aria-label="Mute sound" aria-pressed="false">
+      <svg viewBox="0 0 24 24" id="icoOn"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>
+      <svg viewBox="0 0 24 24" id="icoOff" hidden><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>
+    </button>
+  </header>
+
+  <!-- TITLE -->
+  <section class="screen scroll on" id="scr-title" aria-label="Title">
+    <div class="wrap">
+      <div class="kicker">Late programming · 88.0 – 108.0 MHz</div>
+      <h1>The Last Listener <em>a radio, the dark, and whoever is still awake</em></h1>
+      <p class="lede">It's after two. The house is quiet and the radio dial is the only light in the room. Somewhere between the stations, six voices are still talking to no one in particular. Find them. Stay as long as you like.</p>
+      <div class="btnrow" id="titleBtns"></div>
+      <p class="fine">Headphones help. Every sound is generated live; nothing is recorded.<br>Broadcast 3 of 5. Reception may vary.</p>
+    </div>
+  </section>
+
+  <!-- RADIO -->
+  <section class="screen" id="scr-radio" aria-label="The radio">
+    <div class="lcdrow">
+      <div class="lcd" aria-live="off"><div class="f"><span id="freqTxt">90.2</span><small>MHz</small></div><div class="st" id="statusTxt">Static</div></div>
+      <div class="meterbox"><div class="meterlbl">Signal</div><div class="meter" id="meter" aria-hidden="true"></div></div>
+    </div>
+    <div class="dialbox"><canvas id="dial" tabindex="0" aria-label="Tuning dial. Drag, or use the arrow keys, to change frequency."></canvas></div>
+    <div class="finerow">
+      <button class="fine-btn" id="downBtn" aria-label="Tune down">◀</button>
+      <div class="hint" id="hint">Drag the dial to sweep. Six voices are out there tonight.</div>
+      <button class="fine-btn" id="upBtn" aria-label="Tune up">▶</button>
+    </div>
+    <div class="slots" id="slots" aria-label="Frequencies found"></div>
+    <div class="transcript" id="transcript" aria-live="polite">
+      <div class="thead"><span id="tLabel">Transcript</span><b id="tCall"></b></div>
+      <div id="tBody"><p class="tempty">— static —</p></div>
+    </div>
+  </section>
+
+  <!-- LOG -->
+  <section class="screen scroll" id="scr-log" aria-label="Signal log">
+    <div class="wrap">
+      <div class="head">
+        <div class="kicker">Sign-off · 04:00 · Broadcast 3 of 5</div>
+        <h2>The Signal Log</h2>
+      </div>
+      <table class="logtable" id="logTable"></table>
+      <div class="chips" id="chips"></div>
+      <div class="mirror" id="mirror"></div>
+
+      <div class="sectiontitle">Your Signal Card</div>
+      <div class="sharebox">
+        <img id="cardImg" alt="Your Signal Card">
+        <div>
+          <p style="margin-top:0;color:var(--muted)">A keepsake from tonight's broadcast. It gives nothing away, so it's safe to share.</p>
+          <div class="btnrow" style="justify-content:flex-start">
+            <button class="btn" id="dlBtn">Download PNG</button>
+            <button class="btn ghost" id="copyBtn">Copy text</button>
+          </div>
+        </div>
+      </div>
+
+      <div style="text-align:center;margin:26px 0 6px">
+        <button class="btn solid" id="dossierBtn" aria-expanded="false" aria-controls="dossier">Understand what this means →</button>
+      </div>
+      <div id="dossier" hidden></div>
+
+      <div style="text-align:center;margin:34px 0 20px">
+        <button class="btn ghost" id="againBtn">Listen again from the start</button>
+      </div>
+    </div>
+  </section>
+</div>
+<div class="fadeout" id="fade"><p>The dial stops moving.</p></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(() => {
+'use strict';
+
+/* ================= Utilities ================= */
+const SAVE_KEY = 'theLastListener.v1.save';
+const MUTE_KEY = 'theLastListener.v1.muted';
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
+const c01 = v => clamp(v,0,1);
+const store = {
+  get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } },
+  set(k,v){ try { localStorage.setItem(k,v); } catch(e){} },
+  del(k){ try { localStorage.removeItem(k); } catch(e){} }
+};
+function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('on'); clearTimeout(toast._t); toast._t=setTimeout(()=>t.classList.remove('on'),2200); }
+const r1 = v => Math.round(v*10)/10;
+
+/* ================= The six frequencies ================= */
+const F_MIN = 88.0, F_MAX = 108.0;
+const LOCK_IN = 0.80, LOCK_OUT = 0.62, FRINGE = 0.45, FAINT = 0.15;
+const STATIONS = [
+  { f:89.4, call:'Night Line', hum:61, tone:220.0, pulse:0.45, per:1.6, lines:[
+    {t:'(a phone line, slightly too close to the microphone)', stage:true},
+    {t:'Hi. Yeah, first time calling. I\'ll keep it short.'},
+    {t:'I\'ve got a folder of drafts. Forty-one of them. Letters, a short story, a toast for my brother\'s wedding that I never gave.'},
+    {t:'None of them are finished. All of them are almost.'},
+    {t:'If you never send it, it can\'t be the wrong thing. That\'s the whole trick.'},
+    {t:'Anyway. That\'s not a question. I just wanted somebody to know they exist.'} ]},
+  { f:92.8, call:'Platform Three', hum:55, tone:196.0, pulse:0.3, per:1.6, lines:[
+    {t:'(wind. a departure board flicking over to nothing.)', stage:true},
+    {t:'I come down here most nights. The line closed a few springs ago.'},
+    {t:'The timetable\'s still on the wall. Nobody took it down, so I don\'t either.'},
+    {t:'People ask what I\'m waiting for. I tell them the waiting is the part I\'m good at.'},
+    {t:'Somewhere there\'s a train that\'s late forever.'},
+    {t:'And I\'m the only one who\'s still on time for it.'} ]},
+  { f:96.1, call:'Slow FM', hum:66, tone:261.6, pulse:0.55, per:1.65, lines:[
+    {t:'Interesting thing about this frequency.'},
+    {t:'Most people find it, hear about four words, and keep turning.'},
+    {t:'Not because it\'s bad. Because it asked them to wait for the fifth.'},
+    {t:'It\'s fine. The dial is built for leaving. That\'s what it\'s for.'},
+    {t:'But if you\'re still here, you\'re rarer than you think.'},
+    {t:'Nothing else is coming. You can go now. Or you can notice that you didn\'t.'} ]},
+  { f:99.7, call:'No call sign', hum:58, tone:233.1, pulse:0.75, per:1.5, hint:1, lines:[
+    {t:'(very close. almost a whisper.)', stage:true},
+    {t:'Can I tell you something you already know?'},
+    {t:'You\'ve done this before. A quiet little task in the dark. Then a mirror.'},
+    {t:'You\'re still expecting the screen to turn around and hand you a label, aren\'t you?'},
+    {t:'It will. This time.'},
+    {t:'Enjoy it.'} ]},
+  { f:103.5, call:'Shift Notice', hum:50, tone:392.0, pulse:1.0, per:1.25, hint:2, form:true, lines:[
+    {t:'This is a recorded notice. Do not adjust your set.'},
+    {t:'Shift note: next room isn\'t a mirror. Bring forms, numbers, and zero patience for poetry.'},
+    {t:'Staff are reminded that atmosphere is not a deliverable.'},
+    {t:'Arrive on time. Read nothing into anything.'},
+    {t:'End of notice. Repeat: end of notice.'} ]},
+  { f:107.2, call:'Carrier', hum:41, tone:174.6, pulse:0.16, per:2.0, last:true, lines:[
+    {t:'(near-silence. a slow pulse, like something breathing in another room.)', stage:true},
+    {t:'…'},
+    {t:'Everything you tuned past is still out there, talking to no one.'},
+    {t:'What stays, when the dial stops moving, is whatever you were willing to hear all the way through.'},
+    {t:'Goodnight, listener. You can leave it here.'} ]}
+];
+const LAST = STATIONS.length-1;
+const needFor = i => STATIONS[i].lines.length * STATIONS[i].per;
+
+function signalAt(f){
+  let best=0, idx=-1;
+  STATIONS.forEach((s,i)=>{ const d=Math.abs(f-s.f); const v = d>=0.5 ? 0 : 1-(d/0.5)*(d/0.5); if (v>best){ best=v; idx=i; } });
+  return { s:best, i:idx };
+}
+
+/* ================= State ================= */
+function fresh(){
+  return { v:1, phase:'title', freq:90.2,
+    st: STATIONS.map(()=>({ found:false, visited:false, progress:0, done:false, held:0 })),
+    m: { skipCount:0, lockTotal:0, lockSessions:0, silenceSeconds:0, revisitCount:0, revisitDone:0, sweepMHz:0, fringeSeconds:0, totalSeconds:0 },
+    finished:false, arch:null };
+}
+function loadSave(){ try { const o=JSON.parse(store.get(SAVE_KEY)||'null'); if (o && o.v===1 && Array.isArray(o.st) && o.st.length===STATIONS.length && o.m) return o; } catch(e){} return null; }
+let S = loadSave() || fresh();
+function save(){ store.set(SAVE_KEY, JSON.stringify(S)); }
+
+/* runtime (not saved) */
+const R = { lock:-1, lockStart:0, lockStartProg:0, away: STATIONS.map(()=>({ left:-1e9, other:true })), sig:0, near:-1, ending:false, lastSave:0, dragged:false, lastTickF:null, lastTickT:0, crackUntil:0, nextCrack:0 };
+
+function metrics(){
+  const m=S.m;
+  return {
+    skipCount:m.skipCount,
+    avgLockSeconds: m.lockSessions ? r1(m.lockTotal/m.lockSessions) : 0,
+    silenceSeconds: Math.round(m.silenceSeconds),
+    revisitCount: m.revisitCount,
+    revisitDone: m.revisitDone,
+    sweepMHz: Math.round(m.sweepMHz),
+    fringeSeconds: Math.round(m.fringeSeconds),
+    totalSeconds: Math.round(m.totalSeconds),
+    lockSessions: m.lockSessions
+  };
+}
+
+/* ================= Archetypes ================= */
+function archetypeScores(m){
+  const total=Math.max(1,m.totalSeconds), silFrac=m.silenceSeconds/total, frFrac=m.fringeSeconds/total, a=m.avgLockSeconds;
+  return {
+    patient: 1.3*c01((a-8)/8) + (m.skipCount===0?0.3:0) - 0.25*m.skipCount - 0.6*c01((silFrac-0.35)/0.3) - 0.3*c01((m.revisitDone-1)/3),
+    restless: 1.0*c01((m.skipCount-1)/4) + 0.6*c01((7-a)/4) + 0.4*c01((m.sweepMHz-90)/150),
+    static: 1.5*c01((silFrac-0.4)/0.3) + 0.2*c01((m.silenceSeconds-120)/180),
+    hunter: 0.55*c01((0.32-silFrac)/0.2) + 0.45*c01((110-m.sweepMHz)/60) + (m.skipCount<=1?0.25:0) + 0.25*c01((a-5)/3) - 0.45*c01((a-12)/6) - 0.2*m.revisitDone - 0.5*c01((frFrac-0.15)/0.15),
+    echo: 1.1*c01((m.revisitDone-1)/3) + 0.15*c01((m.revisitCount-2)/4),
+    witness: 1.5*c01((frFrac-0.14)/0.18) + 0.15*c01(m.skipCount/3)
+  };
+}
+function archetypeOf(m){ const s=archetypeScores(m); return Object.keys(s).reduce((a,b)=>s[b]>s[a]?b:a); }
+
+const ARCH = {
+  patient:{ name:'The Patient Receiver',
+    share:'I stay on the frequency until it finishes the sentence.',
+    line:'You let the signal finish before you decided what it was worth.',
+    mirror:`You found a voice and you stayed with it, past the point where most people have already moved on. You didn't ask the transmission to earn your attention first. You gave it up front, and you let it end on its own terms.`,
+    read:m=>`An average hold of ${m.avgLockSeconds} seconds is longer than any single transmission needed. You weren't waiting for the next line; you were staying with the last one. ${m.skipCount===0?'Not once did you tune away mid-sentence.':`You broke off only ${m.skipCount} time${m.skipCount>1?'s':''}.`}`,
+    power:`Sustained attention without a reward on schedule. You can sit inside an unfinished thing without forcing it to resolve, which is why people tell you the third and fourth thing, not just the first.`,
+    blind:`Staying can turn into a default instead of a choice. Some channels don't deserve the full ten seconds, and patience spent on the wrong signal is still spent.`,
+    rules:[`Decide your exit before you tune in. Before a meeting, a video or a long article, name the moment you'll leave if it isn't giving anything back, and then honour it.`,
+           `Aim your patience on purpose once a day. Pick one conversation where you let the other person finish, pause, and finish again. That pause is your edge; spend it where it matters.`] },
+  restless:{ name:'The Restless Scanner',
+    share:'I hear everything for two seconds, which turns out to be a lot of everything.',
+    line:'You caught the first line of everyone, and kept turning.',
+    mirror:`Your needle rarely rested. You caught the opening of a lot of voices and moved on before the second line, as if the next frequency might be the one that finally explained the night.`,
+    read:m=>`You tuned away mid-transmission ${m.skipCount} times and your average hold was ${m.avgLockSeconds} seconds. The needle travelled ${m.sweepMHz} MHz, about ${Math.max(1,Math.round(m.sweepMHz/20))} full trips across the band. You heard every voice in the end, but mostly in pieces, stitched together across returns.`,
+    power:`Range. You map a space fast, notice what's out there and never get stuck on a dead channel. In a crowd or a crisis, you're the one who knows where everything is.`,
+    blind:`The good part is usually after the pause. When something asks you to wait, you treat waiting as a cost, so you collect openings and miss endings.`,
+    rules:[`The three-breath rule. When you feel the itch to switch tabs, apps or topics, take three slow breaths first. If the itch survives, switch without guilt.`,
+           `Finish one thing a day. Pick one article, episode or conversation and stay to its actual end, even when it slows down. Keep count for a week.`] },
+  static:{ name:'The Static Dweller',
+    share:'I\'m comfortable in the noise between the stations.',
+    line:'You spent the night in the hiss between voices, and seemed at home there.',
+    mirror:`A large part of your night was dead air. Between voices, you let the hiss fill the room and didn't hurry to replace it. Maybe you were thinking. Maybe static was simply the quieter option.`,
+    read:m=>`${m.silenceSeconds} of your ${m.totalSeconds} seconds, about ${Math.round(100*m.silenceSeconds/Math.max(1,m.totalSeconds))} percent, were spent on frequencies where nobody was speaking. When you did lock on, you held for ${m.avgLockSeconds} seconds on average. The voices weren't the only thing you came for.`,
+    power:`Comfort with ambiguity. You don't need a clear signal to stay calm, and you do your best processing in the gaps where other people get anxious.`,
+    blind:`Static is safe because nothing in it asks anything of you. Lingering there can be a way of postponing the voices that would.`,
+    rules:[`Give the gap a timer. When you drift, choose a length (ten minutes of thinking, wandering, nothing) and when it ends, tune in to one specific thing.`,
+           `Name the frequency you're circling. Once a day, write down the one email, call or task you hovered near but didn't land on. Naming it is half of tuning in.`] },
+  hunter:{ name:'The Signal Hunter',
+    share:'I find the voice in the noise and lock on.',
+    line:'You went looking with intent, and the voices came in almost on schedule.',
+    mirror:`You treated the dial like a search. Little dead air, little wandering, clean locks. Once a voice came through, you held it long enough to hear it out, then went straight for the next one.`,
+    read:m=>`Only ${m.silenceSeconds} seconds of static across a ${m.totalSeconds}-second night, a sweep of ${m.sweepMHz} MHz, and an average hold of ${m.avgLockSeconds} seconds. ${m.skipCount===0?'You never abandoned a transmission halfway.':`You abandoned a transmission ${m.skipCount} time${m.skipCount>1?'s':''}.`} ${m.revisitDone?`You came back to a finished voice ${m.revisitDone} time${m.revisitDone===1?'':'s'}.`:'You never went back to a voice that had finished.'}`,
+    power:`Targeted attention. You filter noise quickly and commit once you've found something real. That's rare, and it's useful nearly everywhere.`,
+    blind:`Hunting is built for finding, not for what you find. Once a signal is caught, the next one already pulls at you, and the quiet stations that need slow tuning get written off as nothing there.`,
+    rules:[`Stay ten percent longer. When a task or conversation reaches done, give it one more minute of attention before moving on. The last minute is where the detail lives.`,
+           `Schedule one unproductive scan a week: an hour of walking, browsing or listening with nothing to find. Hunters need territory they didn't plan.`] },
+  echo:{ name:'The Echo Seeker',
+    share:'I go back for the voices I\'ve already heard.',
+    line:'You kept circling back to frequencies you had already found.',
+    mirror:`You kept returning. Voices you had already heard all the way through pulled you home, sometimes to catch a line again, sometimes just to be near them. New signals mattered. The familiar ones mattered more.`,
+    read:m=>`You returned to an earlier frequency ${m.revisitCount} time${m.revisitCount===1?'':'s'}, and ${m.revisitDone} of those returns were to voices that had already finished. Nothing new was waiting there. You went anyway. Your average hold was ${m.avgLockSeconds} seconds.`,
+    power:`Depth through return. You get more out of a thing on the second pass than most people get on the first, and the people around you feel remembered.`,
+    blind:`Going back can quietly stand in for going on. The familiar channel is comfortable precisely because it can't surprise you.`,
+    rules:[`One new for one old. Every time you return to something familiar (a playlist, a show, an old message thread), add one genuinely new input to the same day.`,
+           `When you revisit, ask what changed: the station, or you. Write one sentence. A return should give you information, not only comfort.`] },
+  witness:{ name:'The Half-Tuned Witness',
+    share:'I hear the edges of things and fill in the rest.',
+    line:'You listened from just off the frequency, where the words come through broken.',
+    mirror:`You spent a lot of the night slightly off the station, where the words arrived in fragments and you read them anyway. Close enough to get the gist. Not close enough to have to commit to it.`,
+    read:m=>`${m.fringeSeconds} seconds of your night, about ${Math.round(100*m.fringeSeconds/Math.max(1,m.totalSeconds))} percent, were spent half-tuned: near a voice, but not locked to it. You heard lines through the noise before you heard them clean. ${m.skipCount?`You also tuned away mid-sentence ${m.skipCount} time${m.skipCount>1?'s':''}.`:''}`,
+    power:`Peripheral sense. You catch meaning from fragments, the tone of a room, the half-said thing, faster than people who need the clean version.`,
+    blind:`The gist isn't the message. Filling the gaps feels like understanding, but part of the version in your head is yours, and you rarely check it against the real signal.`,
+    rules:[`Close the last ten percent. When you've basically got something (instructions, a friend's message, an article), reread it or ask one clarifying question before you act on it.`,
+           `Catch yourself half-present. If you're listening while doing something else, choose: put the other thing down, or leave the conversation honestly.`] }
+};
+
+/* ================= Audio ================= */
+const AU = { ctx:null, master:null, muted: store.get(MUTE_KEY)==='1' };
+function audioInit(){
+  if (AU.ctx){ if (AU.ctx.state==='suspended') AU.ctx.resume(); return; }
+  const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+  let c; try { c = new AC(); } catch(e){ return; }
+  AU.ctx=c;
+  const m=c.createGain(); m.gain.value = AU.muted?0:0.85; m.connect(c.destination); AU.master=m;
+  // noise
+  const len=c.sampleRate*3, buf=c.createBuffer(1,len,c.sampleRate), d=buf.getChannelData(0);
+  let b0=0,b1=0,b2=0;
+  for (let i=0;i<len;i++){ const w=Math.random()*2-1; b0=.99765*b0+w*.0990460; b1=.96300*b1+w*.2965164; b2=.57000*b2+w*1.0526913; d[i]=(b0+b1+b2+w*.1848)*.16 + w*.35; }
+  const n=c.createBufferSource(); n.buffer=buf; n.loop=true;
+  const bp=c.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value=1700; bp.Q.value=.55;
+  const sg=c.createGain(); sg.gain.value=0;
+  n.connect(bp); bp.connect(sg); sg.connect(m); n.start();
+  AU.noiseF=bp; AU.staticG=sg;
+  // carrier bus
+  const bus=c.createGain(); bus.gain.value=0;
+  const lp=c.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=900; bus.connect(lp); lp.connect(m);
+  const hum=c.createOscillator(); hum.type='sine'; hum.frequency.value=60;
+  const hum2=c.createOscillator(); hum2.type='triangle'; hum2.frequency.value=120;
+  const hg=c.createGain(); hg.gain.value=.5; const hg2=c.createGain(); hg2.gain.value=.08;
+  hum.connect(hg); hum2.connect(hg2); hg.connect(bus); hg2.connect(bus);
+  const tone=c.createOscillator(); tone.type='sine'; tone.frequency.value=220;
+  const tg=c.createGain(); tg.gain.value=0; tone.connect(tg); tg.connect(bus);
+  hum.start(); hum2.start(); tone.start();
+  AU.bus=bus; AU.hum=hum; AU.hum2=hum2; AU.tone=tone; AU.toneG=tg;
+  // heterodyne whistle
+  const wh=c.createOscillator(); wh.type='sine'; wh.frequency.value=800; const wg=c.createGain(); wg.gain.value=0;
+  wh.connect(wg); wg.connect(m); wh.start(); AU.wh=wh; AU.whG=wg;
+}
+function setMuted(on){
+  AU.muted=on; store.set(MUTE_KEY,on?'1':'0');
+  if (AU.master) AU.master.gain.setTargetAtTime(on?0:0.85, AU.ctx.currentTime, .05);
+  $('#icoOn').hidden=on; $('#icoOff').hidden=!on;
+  $('#muteBtn').setAttribute('aria-pressed',String(on)); $('#muteBtn').setAttribute('aria-label',on?'Unmute sound':'Mute sound');
+}
+function audioFrame(t){
+  if (!AU.ctx) return;
+  const c=AU.ctx, now=c.currentTime, k=.06;
+  if (R.ending){
+    AU.staticG.gain.setTargetAtTime(0,now,.8); AU.bus.gain.setTargetAtTime(0,now,1.2); AU.whG.gain.setTargetAtTime(0,now,.3); return;
+  }
+  if (screen!=='radio'){ AU.staticG.gain.setTargetAtTime(0,now,.3); AU.bus.gain.setTargetAtTime(0,now,.3); AU.whG.gain.setTargetAtTime(0,now,.1); return; }
+  const s=R.sig, st=R.near>=0?STATIONS[R.near]:null;
+  const lastQuiet = st && st.last ? .55 : 1;
+  const flutter = .85 + Math.random()*.3;
+  AU.staticG.gain.setTargetAtTime(.16*Math.pow(1-s,1.4)*flutter*lastQuiet + .004, now, k);
+  AU.noiseF.frequency.setTargetAtTime(1300+ (1-s)*900, now, .2);
+  if (st){
+    AU.hum.frequency.setTargetAtTime(st.hum,now,.1); AU.hum2.frequency.setTargetAtTime(st.hum*2,now,.1); AU.tone.frequency.setTargetAtTime(st.tone,now,.1);
+    AU.bus.gain.setTargetAtTime(.22*Math.pow(s,1.6),now,k);
+    const ph=(t/1000)*st.pulse; const env=Math.pow(Math.max(0,Math.sin(ph*Math.PI*2)),6);
+    AU.toneG.gain.setTargetAtTime((st.last?.55:.32)*env*c01((s-.5)/.4),now,.04);
+    const d=Math.abs(S.freq-st.f);
+    const fr = s>FAINT && s<LOCK_IN ? Math.sin(Math.PI*c01((s-FAINT)/(LOCK_IN-FAINT))) : 0;
+    AU.wh.frequency.setTargetAtTime(240+d*2600,now,.05);
+    AU.whG.gain.setTargetAtTime(.018*fr,now,.05);
+  } else {
+    AU.bus.gain.setTargetAtTime(0,now,k); AU.whG.gain.setTargetAtTime(0,now,k);
+  }
+}
+function blip(freq,dur,vol,type){
+  if (!AU.ctx||AU.muted) return;
+  const c=AU.ctx, t=c.currentTime, o=c.createOscillator(), g=c.createGain();
+  o.type=type||'sine'; o.frequency.value=freq; g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(vol,t+.01); g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  o.connect(g); g.connect(AU.master); o.start(t); o.stop(t+dur+.05);
+}
+const sfx = {
+  tick(){ blip(2400,.02,.012,'square'); },
+  line(){ blip(660,.25,.03); },
+  lock(){ blip(523.3,.35,.04); setTimeout(()=>blip(784,.5,.035),110); },
+  done(){ blip(392,.6,.035); setTimeout(()=>blip(587.3,.9,.03),180); },
+  office(){ blip(1000,.09,.03,'square'); setTimeout(()=>blip(1000,.09,.03,'square'),160); },
+  on(){ blip(110,.4,.05,'triangle'); }
+};
+
+/* ================= Screens ================= */
+let screen='title';
+function show(name){
+  screen=name;
+  document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on', s.id==='scr-'+name));
+  $('#heardCount').hidden = name!=='radio';
+  $('#dialGlow').style.opacity = name==='radio' ? 1 : .5;
+  if (name==='radio') requestAnimationFrame(sizeDial);
+}
+
+function buildTitle(){
+  const b=$('#titleBtns'); b.innerHTML='';
+  const mk=(txt,cls,fn)=>{ const e=document.createElement('button'); e.className='btn '+cls; e.textContent=txt; e.addEventListener('click',()=>{ audioInit(); fn(); }); b.appendChild(e); };
+  if (S.finished){
+    mk('Read your signal log','solid',()=>openLog());
+    mk('Listen again','ghost',()=>{ resetAll(); startRadio(); });
+  } else if (S.phase==='radio'){
+    mk('Keep listening','solid',()=>startRadio());
+    mk('Start over','ghost',()=>{ resetAll(); startRadio(); });
+  } else {
+    mk('Turn the radio on','solid',()=>startRadio());
+  }
+}
+function resetAll(){ store.del(SAVE_KEY); S=fresh(); R.lock=-1; R.away=STATIONS.map(()=>({left:-1e9,other:true})); R.ending=false; R.dragged=false; renderedKey=''; lastRevealed={}; }
+
+function startRadio(){
+  S.phase='radio'; save(); sfx.on();
+  buildSlots(); show('radio'); updateUI(true);
+  $('#dial').focus({preventScroll:true});
+}
+
+/* ================= Dial canvas ================= */
+const cv=$('#dial'), cx=cv.getContext('2d');
+let W=0,H=0,DPR=1, scaleRect={x:0,y:0,w:0,h:0};
+function sizeDial(){
+  const r=cv.getBoundingClientRect(); DPR=Math.min(2,window.devicePixelRatio||1);
+  W=Math.max(1,r.width); H=Math.max(1,r.height);
+  cv.width=Math.round(W*DPR); cv.height=Math.round(H*DPR);
+  const sh=Math.min(H*.46,128);
+  scaleRect={x:10,y:10,w:W-20,h:sh};
+}
+window.addEventListener('resize',sizeDial);
+if (window.ResizeObserver) new ResizeObserver(sizeDial).observe($('.dialbox'));
+const fx = f => scaleRect.x+20 + (f-F_MIN)/(F_MAX-F_MIN)*(scaleRect.w-40);
+const xf = x => F_MIN + (x-scaleRect.x-20)/(scaleRect.w-40)*(F_MAX-F_MIN);
+
+function drawDial(t){
+  const c=cx; c.setTransform(DPR,0,0,DPR,0,0); c.clearRect(0,0,W,H);
+  // body
+  const bg=c.createLinearGradient(0,0,0,H); bg.addColorStop(0,'#1d1712'); bg.addColorStop(1,'#110e0c'); c.fillStyle=bg; c.fillRect(0,0,W,H);
+  const {x,y,w,h}=scaleRect, s=R.sig;
+  // glass
+  const g=c.createLinearGradient(0,y,0,y+h); g.addColorStop(0,'#2b1c0f'); g.addColorStop(1,'#1a110a');
+  rr(c,x,y,w,h,10); c.fillStyle=g; c.fill();
+  const nx=fx(S.freq);
+  const glow=c.createRadialGradient(nx,y+h*.5,4,nx,y+h*.5,Math.max(w*.5,60));
+  glow.addColorStop(0,`rgba(255,170,90,${.18+.25*s})`); glow.addColorStop(1,'rgba(255,170,90,0)');
+  c.fillStyle=glow; c.fillRect(x,y,w,h);
+  c.save(); rr(c,x,y,w,h,10); c.clip();
+  // static specks
+  const specks=Math.round((1-s)*38);
+  c.fillStyle='rgba(255,230,200,.18)';
+  for (let i=0;i<specks;i++) c.fillRect(x+Math.random()*w, y+Math.random()*h, 1.2, 1.2);
+  // ticks
+  const top=y+h*.22;
+  c.strokeStyle='rgba(240,200,140,.55)'; c.lineWidth=1;
+  for (let k=0;k<=100;k++){
+    const f=F_MIN+k*.2, tx=fx(f), L = k%10===0?18 : k%5===0?11 : 5;
+    c.beginPath(); c.moveTo(tx,top); c.lineTo(tx,top+L); c.stroke();
+  }
+  c.fillStyle='rgba(242,200,150,.85)'; c.font='600 12px ui-monospace,Menlo,monospace'; c.textAlign='center'; c.textBaseline='top';
+  const step = w>520 ? 2 : 4;
+  for (let f=88; f<=108; f+=step) c.fillText(String(f), clamp(fx(f),x+14,x+w-14), top+22);
+  c.fillStyle='rgba(168,151,127,.6)'; c.font='9px ui-monospace,Menlo,monospace'; c.textAlign='left'; c.fillText('FM · MHz', x+8, y+6);
+  // found station markers
+  STATIONS.forEach((st,i)=>{
+    if (!S.st[i].found) return;
+    const mx=fx(st.f), my=y+h-16;
+    c.fillStyle = S.st[i].done ? 'rgba(242,162,74,.95)' : 'rgba(242,162,74,.45)';
+    c.beginPath(); c.moveTo(mx,my-6); c.lineTo(mx-4,my); c.lineTo(mx+4,my); c.closePath(); c.fill();
+    if (w>380){ c.font='9px ui-monospace,Menlo,monospace'; c.textAlign='center'; c.fillStyle='rgba(242,200,150,.55)'; c.textBaseline='top'; c.fillText(st.f.toFixed(1),mx,my+1); }
+  });
+  // needle
+  c.shadowColor='rgba(255,106,61,.8)'; c.shadowBlur=10; c.strokeStyle='#ff6a3d'; c.lineWidth=2;
+  c.beginPath(); c.moveTo(nx,y+4); c.lineTo(nx,y+h-4); c.stroke(); c.shadowBlur=0;
+  c.restore();
+  c.strokeStyle='rgba(242,162,74,.25)'; c.lineWidth=1; rr(c,x+.5,y+.5,w-1,h-1,10); c.stroke();
+  // knob
+  const area=H-(y+h); const r=Math.min(area*.36, W*.2, 86);
+  if (r>18){
+    const kx=W/2, ky=y+h+area/2+2;
+    const ang=(S.freq-F_MIN)*1.35;
+    c.fillStyle='rgba(0,0,0,.45)'; c.beginPath(); c.arc(kx,ky+4,r+6,0,Math.PI*2); c.fill();
+    const kg=c.createRadialGradient(kx-r*.3,ky-r*.35,r*.1,kx,ky,r); kg.addColorStop(0,'#4a3c31'); kg.addColorStop(1,'#1d1712');
+    c.fillStyle=kg; c.beginPath(); c.arc(kx,ky,r,0,Math.PI*2); c.fill();
+    c.strokeStyle='rgba(242,162,74,.22)'; c.lineWidth=1.2; c.beginPath(); c.arc(kx,ky,r+5,0,Math.PI*2); c.stroke();
+    c.strokeStyle='rgba(0,0,0,.5)'; c.lineWidth=2;
+    for (let i=0;i<28;i++){ const a=ang+i*Math.PI*2/28; c.beginPath(); c.moveTo(kx+Math.cos(a)*r*.82,ky+Math.sin(a)*r*.82); c.lineTo(kx+Math.cos(a)*r*.97,ky+Math.sin(a)*r*.97); c.stroke(); }
+    c.fillStyle= s>=LOCK_IN ? '#9fd6a4' : '#f2a24a';
+    c.beginPath(); c.arc(kx+Math.cos(ang-Math.PI/2)*r*.6, ky+Math.sin(ang-Math.PI/2)*r*.6, Math.max(2.5,r*.07), 0, Math.PI*2); c.fill();
+    if (!R.dragged){
+      c.fillStyle=`rgba(168,151,127,${.45+.25*Math.sin(t/500)})`; c.font='10px ui-monospace,Menlo,monospace'; c.textAlign='center'; c.textBaseline='middle';
+      c.fillText('◀  DRAG TO TUNE  ▶', kx, Math.min(H-10, ky+r+16));
+    }
+  }
+}
+function rr(c,x,y,w,h,r){ c.beginPath(); c.moveTo(x+r,y); c.arcTo(x+w,y,x+w,y+h,r); c.arcTo(x+w,y+h,x,y+h,r); c.arcTo(x,y+h,x,y,r); c.arcTo(x,y,x+w,y,r); c.closePath(); }
+
+/* ================= Tuning input ================= */
+function setFreq(f){
+  f=clamp(f,F_MIN,F_MAX);
+  const d=Math.abs(f-S.freq);
+  if (d>0){ S.m.sweepMHz+=d; }
+  const oldStep=Math.round(S.freq*10), newStep=Math.round(f*10);
+  S.freq=f;
+  if (oldStep!==newStep){ const n=performance.now(); if (n-R.lastTickT>28){ R.lastTickT=n; sfx.tick(); } }
+}
+let drag=null;
+cv.addEventListener('pointerdown',e=>{
+  audioInit(); if (screen!=='radio'||R.ending) return;
+  const r=cv.getBoundingClientRect(), x=e.clientX-r.left, y=e.clientY-r.top;
+  cv.setPointerCapture(e.pointerId); R.dragged=true;
+  const onScale = y>=scaleRect.y && y<=scaleRect.y+scaleRect.h;
+  drag={ id:e.pointerId, abs:onScale, lx:x };
+  if (onScale) setFreq(xf(x));
+  e.preventDefault();
+});
+cv.addEventListener('pointermove',e=>{
+  if (!drag||drag.id!==e.pointerId) return;
+  const r=cv.getBoundingClientRect(), x=e.clientX-r.left;
+  if (drag.abs) setFreq(xf(x));
+  else { setFreq(S.freq + (x-drag.lx)*(7/Math.max(240,W))); }
+  drag.lx=x;
+});
+const endDrag=e=>{ if (drag&&drag.id===e.pointerId) drag=null; };
+cv.addEventListener('pointerup',endDrag); cv.addEventListener('pointercancel',endDrag);
+cv.addEventListener('wheel',e=>{ if (screen!=='radio'||R.ending) return; e.preventDefault(); R.dragged=true; setFreq(S.freq + (e.deltaY>0?-1:1)*(e.shiftKey?.5:.05)); },{passive:false});
+document.addEventListener('keydown',e=>{
+  if (screen!=='radio'||R.ending) return;
+  if (e.key==='ArrowLeft'||e.key==='ArrowDown'){ e.preventDefault(); R.dragged=true; setFreq(S.freq-(e.shiftKey?1:.1)); }
+  else if (e.key==='ArrowRight'||e.key==='ArrowUp'){ e.preventDefault(); R.dragged=true; setFreq(S.freq+(e.shiftKey?1:.1)); }
+});
+let hold=null;
+function holdStart(dir,e){
+  e.preventDefault(); audioInit(); if (R.ending) return; R.dragged=true;
+  setFreq(S.freq+dir*.1);
+  hold={dir,t0:performance.now(),last:performance.now(),delay:true};
+}
+function holdEnd(){ hold=null; }
+[['#downBtn',-1],['#upBtn',1]].forEach(([sel,dir])=>{
+  const b=$(sel);
+  b.addEventListener('pointerdown',e=>holdStart(dir,e));
+  ['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,holdEnd));
+  b.addEventListener('keydown',e=>{ if (e.key==='Enter'||e.key===' '){ e.preventDefault(); setFreq(S.freq+dir*.1); } });
+});
+
+/* ================= Simulation ================= */
+function enterLock(i){
+  R.lock=i; R.lockStart=S.m.totalSeconds; R.lockStartProg=S.st[i].progress;
+  const st=S.st[i], aw=R.away[i];
+  if (st.visited && (aw.other || S.m.totalSeconds-aw.left>2.5)){
+    S.m.revisitCount++; if (st.done) S.m.revisitDone++;
+  }
+  if (!st.found){ st.found=true; buildSlots(); }
+  R.away.forEach((a,j)=>{ if (j!==i) a.other=true; });
+  sfx.lock();
+}
+function leaveLock(){
+  const i=R.lock; if (i<0) return;
+  const dur=S.m.totalSeconds-R.lockStart, st=S.st[i];
+  if (dur>=0.25){
+    S.m.lockSessions++; S.m.lockTotal+=dur; st.visited=true;
+    if (!st.done && st.progress>R.lockStartProg+0.05) S.m.skipCount++;
+  }
+  R.away[i]={ left:S.m.totalSeconds, other:false };
+  R.lock=-1; save();
+}
+const gated = i => STATIONS[i].last && S.st.filter((x,j)=>j!==LAST && x.done).length<LAST;
+
+function step(dt){
+  const {s,i}=signalAt(S.freq); R.sig=s; R.near= s>0 ? i : -1;
+  S.m.totalSeconds+=dt;
+  if (s<FAINT) S.m.silenceSeconds+=dt;
+  // lock hysteresis
+  if (R.lock>=0 && (i!==R.lock || s<LOCK_OUT)) leaveLock();
+  if (R.lock<0 && s>=LOCK_IN) enterLock(i);
+  if (R.lock<0 && s>=0.3) S.m.fringeSeconds+=dt;
+  if (R.lock>=0) S.st[R.lock].held+=dt;
+  // progress
+  if (i>=0 && !gated(i)){
+    const st=S.st[i];
+    if (!st.done){
+      const rate = R.lock===i ? 1 : (s>=FRINGE ? .5 : 0);
+      if (rate>0){
+        const before=revealed(i);
+        st.progress=Math.min(needFor(i), st.progress+dt*rate);
+        if (s>=FRINGE && !st.found){ /* heard but not yet locked */ }
+        const after=revealed(i);
+        if (after>before && before>0) sfx.line();
+        if (st.progress>=needFor(i)){ st.done=true; onDone(i); }
+      }
+    }
+  }
+  // occasional crack after hint 1
+  if (S.st[3].done && !R.ending){
+    const now=performance.now();
+    if (!R.nextCrack) R.nextCrack=now+18000+Math.random()*15000;
+    if (now>R.nextCrack){ R.crackUntil=now+170; R.nextCrack=now+22000+Math.random()*20000; }
+  }
+  if (performance.now()-R.lastSave>2000){ R.lastSave=performance.now(); save(); }
+}
+function revealed(i){
+  const st=S.st[i], n=STATIONS[i].lines.length;
+  if (st.done) return n;
+  if (st.progress<=0) return 0;
+  return Math.min(n, Math.floor(st.progress/STATIONS[i].per)+1);
+}
+function onDone(i){
+  sfx.done(); buildSlots(); save();
+  if (STATIONS[i].hint===2) setTimeout(sfx.office,900);
+  if (STATIONS[i].last){ R.ending=true; S.finished=true; finishRun(); }
+}
+function finishRun(){
+  if (R.lock>=0){ const dur=S.m.totalSeconds-R.lockStart; S.m.lockSessions++; S.m.lockTotal+=dur; S.st[R.lock].visited=true; R.lock=-1; }
+  S.arch=archetypeOf(metrics()); save();
+  setTimeout(()=>{ $('#fade').classList.add('on'); }, 4200);
+  setTimeout(()=>{ openLog(); $('#fade').classList.remove('on'); R.ending=false; }, 7600);
+}
+
+/* ================= UI ================= */
+function buildSlots(){
+  const el=$('#slots'); el.innerHTML='';
+  STATIONS.forEach((st,i)=>{ const x=S.st[i]; const sp=document.createElement('span');
+    sp.textContent = x.found ? st.f.toFixed(1) : '···';
+    sp.className = x.done ? 'done' : x.found ? 'found' : ''; el.appendChild(sp); });
+  $('#heardN').textContent=String(S.st.filter(x=>x.done).length);
+}
+const meterEl=$('#meter'); for (let k=0;k<14;k++) meterEl.appendChild(document.createElement('i'));
+function garble(txt,q,seed){
+  let out='', z=seed*9301+49297;
+  const rnd=()=>{ z=(z*9301+49297)%233280; return z/233280; };
+  for (const ch of txt){ if (ch===' '){ out+=' '; continue; } out += rnd()<q ? ch : '░▒·~-'[Math.floor(rnd()*5)]; }
+  return out;
+}
+let renderedKey='', lastRevealed={};
+function updateUI(force){
+  const s=R.sig, i=R.near, now=performance.now();
+  // LCD
+  const crack = now<R.crackUntil;
+  $('#freqTxt').textContent = crack ? (S.st[4].done?'FORM':' 3/5') : S.freq.toFixed(1);
+  let status='Static';
+  if (i>=0 && s>=FAINT){
+    if (R.lock===i) status = gated(i) ? 'Carrier only' : S.st[i].done ? 'Locked · replay' : 'Locked';
+    else status = s>=FRINGE ? 'Drifting' : 'Faint';
+  }
+  const stEl=$('#statusTxt'); stEl.textContent=status; stEl.classList.toggle('locked', R.lock>=0);
+  // meter
+  const lit=Math.round(s*14); [...meterEl.children].forEach((e,k)=>{ e.classList.toggle('on',k<lit); e.classList.toggle('hi',k<lit && s>=LOCK_IN); });
+  // hint
+  let hint;
+  const doneN=S.st.filter(x=>x.done).length;
+  if (R.ending) hint='…';
+  else if (R.lock>=0 && gated(R.lock)) hint='Only a pulse. Nobody here is ready to speak yet.';
+  else if (R.lock>=0 && !S.st[R.lock].done) hint='Hold still. It\'s coming in.';
+  else if (i>=0 && s>=FAINT && R.lock<0) hint='Closer. Fine-tune it.';
+  else if (doneN===LAST && !S.st[LAST].done) hint='Something near the top of the dial has started to speak.';
+  else if (doneN===0) hint='Drag the dial to sweep. Six voices are out there tonight.';
+  else hint = R.dragged ? `${6-doneN} still out there.` : 'Drag the dial to sweep.';
+  const hEl=$('#hint'); if (hEl.textContent!==hint) hEl.textContent=hint;
+  $('#tLabel').textContent = S.st[4].done ? 'Transcript · for the record' : 'Transcript';
+  // transcript
+  const q = i>=0 ? c01((s-FAINT)/(LOCK_IN-FAINT)) : 0;
+  const tick = Math.floor(now/140);
+  let key, html;
+  if (i<0 || s<FAINT){
+    key='static'; html=`<p class="tempty">— static —</p>`;
+    $('#tCall').textContent='';
+  } else {
+    const st=STATIONS[i], n=revealed(i), locked=s>=LOCK_IN || R.lock===i;
+    $('#tCall').textContent = s>=FRINGE ? `${st.f.toFixed(1)} · ${st.call}` : '';
+    if (gated(i)){
+      key='gated'+i+(locked?'L':tick%4);
+      html=`<p class="tline stage">${locked?'(a slow pulse. nothing is being said. not yet.)':esc(garble('(a slow pulse. nothing is being said. not yet.)',q,tick))}</p>`;
+    } else if (n===0){
+      key='faint'+i+(s>=FRINGE?'f':'')+tick%3;
+      html=`<p class="tline ghost">${s>=FRINGE?esc(garble(st.lines[0].t,q*.7,tick)):'(a voice, too faint to make out)'}</p>`;
+    } else {
+      key=i+':'+n+':'+(locked?'L':tick)+(S.st[i].done?'D':'');
+      const prev=lastRevealed[i]||0;
+      html=st.lines.slice(0,n).map((ln,k)=>{
+        const cls=['tline']; if (ln.stage) cls.push('stage'); if (st.form && !ln.stage) cls.push('form'); if (!locked) cls.push('ghost'); if (k>=prev && locked) cls.push('new');
+        const txt = locked ? esc(ln.t) : esc(garble(ln.t,.35+q*.6,tick+k));
+        return `<p class="${cls.join(' ')}">${txt}${(k===n-1 && !S.st[i].done && R.lock===i)?' <span class="cur"></span>':''}</p>`;
+      }).join('');
+      if (locked) lastRevealed[i]=n;
+    }
+  }
+  if (force || key!==renderedKey){
+    renderedKey=key; const body=$('#tBody'); body.innerHTML=html;
+    const tr=$('#transcript'); tr.scrollTop=tr.scrollHeight;
+  }
+}
+
+/* ================= Log, mirror, card, dossier ================= */
+function fmtS(sec){ sec=Math.round(sec); return sec<60 ? `${sec}s` : `${Math.floor(sec/60)}m ${String(sec%60).padStart(2,'0')}s`; }
+function buildMirror(m,ak){
+  const A=ARCH[ak], P=[];
+  P.push(`<div class="kicker" style="text-align:center">The mirror, as promised</div>`);
+  P.push(`<div class="archname">${esc(A.name)}</div><p class="archline">${esc(A.line)}</p>`);
+  P.push(`<p>${A.mirror}</p>`);
+  const holds = m.avgLockSeconds>=12 ? 'You held each voice long after it had finished speaking.' : m.avgLockSeconds>=7 ? 'You held each voice about as long as it needed.' : 'You rarely held a voice for long.';
+  const st = m.silenceSeconds/Math.max(1,m.totalSeconds) > .4 ? 'Much of the night, you sat in the static.' : 'You didn\'t spend long in the static.';
+  P.push(`<p>${holds} ${st} ${m.revisitCount? `You went back ${m.revisitCount} time${m.revisitCount>1?'s':''} to a frequency you had already found.` : 'Once you left a frequency, you never went back to it.'}</p>`);
+  P.push(`<p class="crack">Log annotation, unsigned: the mirror worked tonight. One of the voices was right, though. The next room isn't a mirror. Keep this one somewhere safe.</p>`);
+  return P.join('');
+}
+function buildDossier(m,ak){
+  const A=ARCH[ak];
+  return `<div class="dsec"><h3><small>PART 1</small>What you just did</h3>
+    <p class="nums">avg hold ${m.avgLockSeconds}s · ${m.skipCount} tuned away mid-transmission · ${m.silenceSeconds}s in static · ${m.revisitCount} return${m.revisitCount===1?'':'s'} to an earlier frequency (${m.revisitDone} to a finished one) · ${m.fringeSeconds}s half-tuned · ${m.sweepMHz} MHz swept · ${fmtS(m.totalSeconds)} on the dial</p>
+    <p>${A.read(m)}</p></div>
+  <div class="dsec"><h3><small>PART 2</small>Your superpower and your blind spot</h3><p><b>Superpower.</b> ${A.power}</p><p><b>Blind spot.</b> ${A.blind}</p></div>
+  <div class="dsec"><h3><small>PART 3</small>Two concrete rules for real-life attention</h3><ol>${A.rules.map(u=>`<li>${u}</li>`).join('')}</ol></div>
+  <p style="color:var(--muted);font-size:14px;text-align:center;margin-top:18px">This is a reading, not a diagnosis. It comes from a few minutes with a fictional radio in the dark, so keep what fits and let the rest drift back into static.</p>`;
+}
+function wrapText(c,text,x,y,maxW,lh){ const words=text.split(' '); let line=''; for (const w of words){ const t=line?line+' '+w:w; if (c.measureText(t).width>maxW && line){ c.fillText(line,x,y); line=w; y+=lh; } else line=t; } c.fillText(line,x,y); return y; }
+function makeCard(m,ak){
+  const cv=document.createElement('canvas'); cv.width=1080; cv.height=1350; const c=cv.getContext('2d');
+  const g=c.createLinearGradient(0,0,0,1350); g.addColorStop(0,'#16110d'); g.addColorStop(1,'#0b0a09'); c.fillStyle=g; c.fillRect(0,0,1080,1350);
+  const lg=c.createRadialGradient(540,430,20,540,430,700); lg.addColorStop(0,'rgba(255,150,70,.22)'); lg.addColorStop(1,'rgba(255,150,70,0)'); c.fillStyle=lg; c.fillRect(0,0,1080,1350);
+  c.strokeStyle='rgba(242,162,74,.32)'; c.lineWidth=2; c.strokeRect(40,40,1000,1270);
+  c.textAlign='center'; c.textBaseline='alphabetic';
+  c.fillStyle='#a8977f'; c.font='28px ui-monospace,Menlo,monospace'; c.fillText('SIGNAL CARD  ·  88.0 – 108.0 MHz',540,120);
+  c.fillStyle='#efe3cf'; c.font='76px Georgia,serif'; c.fillText('The Last Listener',540,220);
+  // dial
+  const x=120,y=300,w=840,h=230;
+  rr(c,x,y,w,h,22); const dg=c.createLinearGradient(0,y,0,y+h); dg.addColorStop(0,'#2b1c0f'); dg.addColorStop(1,'#1a110a'); c.fillStyle=dg; c.fill();
+  c.strokeStyle='rgba(242,162,74,.35)'; c.stroke();
+  const px=f=>x+40+(f-88)/20*(w-80);
+  c.strokeStyle='rgba(240,200,140,.6)'; c.lineWidth=2;
+  for (let k=0;k<=100;k++){ const tx=px(88+k*.2), L=k%10===0?40:k%5===0?24:10; c.beginPath(); c.moveTo(tx,y+50); c.lineTo(tx,y+50+L); c.stroke(); }
+  c.fillStyle='rgba(242,200,150,.85)'; c.font='26px ui-monospace,Menlo,monospace';
+  for (let f=88;f<=108;f+=4) c.fillText(String(f),px(f),y+130);
+  const needle={patient:96.1,restless:100.9,static:94.6,hunter:103.5,echo:89.4,witness:99.55}[ak]||98;
+  c.shadowColor='rgba(255,106,61,.9)'; c.shadowBlur=18; c.strokeStyle='#ff6a3d'; c.lineWidth=5; c.beginPath(); c.moveTo(px(needle),y+14); c.lineTo(px(needle),y+h-14); c.stroke(); c.shadowBlur=0;
+  // meter
+  for (let k=0;k<14;k++){ c.fillStyle= k<{patient:14,restless:6,static:3,hunter:13,echo:11,witness:8}[ak] ? '#f2a24a' : 'rgba(242,162,74,.12)'; c.fillRect(240+k*44,580,36,22); }
+  c.fillStyle='#a8977f'; c.font='22px ui-monospace,Menlo,monospace'; c.fillText('SIGNAL',540,650);
+  c.fillStyle='#a8977f'; c.font='26px ui-monospace,Menlo,monospace'; c.fillText('TONIGHT YOU LISTENED AS',540,790);
+  c.fillStyle='#f2a24a'; c.font='italic 72px Georgia,serif'; c.fillText(ARCH[ak].name,540,880);
+  c.fillStyle='#efe3cf'; c.font='italic 38px Georgia,serif'; wrapText(c,'“'+ARCH[ak].share+'”',540,970,820,52);
+  c.fillStyle='#a8977f'; c.font='26px ui-monospace,Menlo,monospace'; c.fillText('SEE WHAT THE MIRROR GIVES BACK TO YOU.',540,1220);
+  c.fillStyle='rgba(168,151,127,.55)'; c.font='20px ui-monospace,Menlo,monospace'; c.fillText('3 / 5',540,1272);
+  return cv;
+}
+function shareText(ak){ return `${ARCH[ak].name}\n${ARCH[ak].share}\nSee what the mirror gives back to you.`; }
+let cardURL='', curArch='patient';
+function openLog(){
+  S.phase='log'; S.finished=true;
+  try{localStorage.setItem('g3_done','1')}catch(e){} setTimeout(function(){var a=document.getElementById('hubBack');if(a){a.innerHTML='Next: Game 4 &rarr;';a.style.opacity='1';a.style.background='rgba(224,163,90,.92)';a.style.color='#14110e';a.style.fontWeight='600';a.onmouseout=null;}},2500); /* hub: mark game 3 complete, point to next game */
+  const m=metrics(); const ak=S.arch||archetypeOf(m); S.arch=ak; curArch=ak; save();
+  $('#logTable').innerHTML=STATIONS.map((st,i)=>`<tr><td>${st.f.toFixed(1)}</td><td>${esc(st.call)}</td><td>held ${fmtS(S.st[i].held)}</td></tr>`).join('');
+  $('#chips').innerHTML=[
+    `<b>${m.avgLockSeconds}s</b> average hold`, `<b>${m.skipCount}</b> tuned away`, `<b>${m.silenceSeconds}s</b> in static`,
+    `<b>${m.revisitCount}</b> return${m.revisitCount===1?'':'s'}`, `<b>${m.sweepMHz}</b> MHz swept`, `<b>${fmtS(m.totalSeconds)}</b> listening`
+  ].map(x=>`<span class="chip">${x}</span>`).join('');
+  $('#mirror').innerHTML=buildMirror(m,ak);
+  const cvs=makeCard(m,ak); try { cardURL=cvs.toDataURL('image/png'); $('#cardImg').src=cardURL; } catch(e){}
+  const d=$('#dossier'); d.innerHTML=buildDossier(m,ak); d.hidden=true;
+  $('#dossierBtn').setAttribute('aria-expanded','false'); $('#dossierBtn').textContent='Understand what this means →';
+  show('log'); $('#scr-log').scrollTop=0;
+}
+$('#dossierBtn').addEventListener('click',()=>{
+  const d=$('#dossier'), on=d.hidden; d.hidden=!on;
+  $('#dossierBtn').setAttribute('aria-expanded',String(on)); $('#dossierBtn').textContent= on ? 'Hide the reading ↑' : 'Understand what this means →';
+  if (on) setTimeout(()=>d.scrollIntoView({behavior:'smooth',block:'start'}),50);
+});
+$('#dlBtn').addEventListener('click',()=>{
+  if (!cardURL) return toast('Card not ready');
+  const a=document.createElement('a'); a.href=cardURL; a.download='the-last-listener-signal-card.png'; document.body.appendChild(a); a.click(); a.remove();
+});
+$('#copyBtn').addEventListener('click',async()=>{
+  const txt=shareText(curArch); let ok=false;
+  try { if (navigator.clipboard && window.isSecureContext){ await navigator.clipboard.writeText(txt); ok=true; } } catch(e){}
+  if (!ok){ try { const ta=document.createElement('textarea'); ta.value=txt; ta.style.position='fixed'; ta.style.opacity='0'; document.body.appendChild(ta); ta.select(); ok=document.execCommand('copy'); ta.remove(); } catch(e){} }
+  toast(ok?'Copied to clipboard':'Copy failed. Long-press the card instead.');
+});
+$('#againBtn').addEventListener('click',()=>{ audioInit(); resetAll(); startRadio(); });
+$('#muteBtn').addEventListener('click',()=>{ audioInit(); setMuted(!AU.muted); });
+
+/* ================= Main loop ================= */
+let lastT=0, hidden=false;
+document.addEventListener('visibilitychange',()=>{ hidden=document.hidden; if (hidden) save(); lastT=0; });
+window.addEventListener('pagehide',save);
+function loop(t){
+  requestAnimationFrame(loop);
+  const dt = lastT ? Math.min(.25,(t-lastT)/1000) : 0; lastT=t;
+  if (screen==='radio'){
+    if (hold){ const held=(t-hold.t0)/1000; if (held>.35){ const sp=Math.min(2.4,.7+held*.8); setFreq(S.freq+hold.dir*sp*Math.min(.05,(t-hold.last)/1000)); } hold.last=t; }
+    if (!hidden && dt>0 && !R.ending) step(dt);
+    else if (R.ending){ const r=signalAt(S.freq); R.sig=r.s; R.near=r.s>0?r.i:-1; }
+    drawDial(t); updateUI(false);
+  }
+  audioFrame(t);
+}
+document.addEventListener('touchmove',e=>{ if (!e.target.closest('.scroll,.transcript')) e.preventDefault(); },{passive:false});
+
+setMuted(AU.muted);
+buildTitle(); show('title');
+requestAnimationFrame(loop);
+window.__lastListener = { get state(){ return S; }, tune:f=>{ R.dragged=true; setFreq(f); }, metrics, archetypeOf, scores:archetypeScores, stations:STATIONS.map(s=>s.f) };
+})();
+</script>
+
+<!-- hub: quiet link back to the five-game hub -->
+<a href="../index.html#games" id="hubBack" aria-label="Back to all five games" style="position:fixed;left:calc(env(safe-area-inset-left,0px) + 10px);bottom:calc(env(safe-area-inset-bottom,0px) + 8px);z-index:2147483000;font:11px/1 ui-sans-serif,-apple-system,Segoe UI,Roboto,Arial,sans-serif;letter-spacing:.14em;text-transform:uppercase;opacity:.5;text-decoration:none;padding:7px 11px;border-radius:999px;background:rgba(18,16,14,.6);color:#eee;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)" onmouseover="this.style.opacity=.9" onmouseout="this.style.opacity=.5">&larr; all five</a>
+</body>
+</html>
